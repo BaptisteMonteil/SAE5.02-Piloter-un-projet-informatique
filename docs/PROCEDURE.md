@@ -99,18 +99,40 @@ Deux dépôts, deux usages :
 | **GitLab** [`BaptisteMonteil/monteil-langard_tp-devops`](https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops) | **Le rendu** : tout le code (scripts, variables, CI, README). C'est **le seul** où l'on commite le code. | privé : nous deux + le formateur |
 | GitHub `sae5.02-piloter-un-projet-informatique` | Nos notes : sujet, procédure, suivi des tâches. **Aucun code ici.** | nous deux |
 
-- [ ] Créer un **jeton d'accès personnel** GitLab pour pousser en HTTPS (cela évite de toucher à la config SSH) : sur gitlab.com, avatar > **Edit profile > Access tokens > Add new token**, portées `read_repository` et `write_repository`, expiration après le 20/12. Copier le jeton : il sert de **mot de passe** au moment du `git push`.
-- [ ] Optionnel, pour ne pas le retaper à chaque push :
+### 2.1 Créer son jeton d'accès GitLab (chacun le sien)
+
+On pousse en **HTTPS avec un jeton** : pas besoin de clé SSH, donc on ne touche pas à la config SSH. Le jeton remplace le mot de passe GitLab dans Git.
+
+- [ ] Sur gitlab.com : avatar en haut à gauche > **Edit profile** > menu de gauche **Access > Personal access tokens** (ou directement <https://gitlab.com/-/user_settings/personal_access_tokens>).
+- [ ] Dans le cadre « Personal access tokens », cliquer sur la flèche de **Generate token** et choisir **Legacy token** (le plus simple ; « Fine-grained token » est en bêta).
+- [ ] Remplir le formulaire :
+  | Champ | Valeur |
+  |---|---|
+  | Token name | `tp-devops-wsl` |
+  | Description | `Git push from WSL for the TP DevOps` (facultatif) |
+  | Expiration date | `2026-12-31` (après le rendu du 20/12) |
+  | Scopes | cocher **`read_repository`** et **`write_repository`**, rien d'autre |
+- [ ] Cliquer sur **Generate token** (ou **Create token**) en bas, puis **copier le jeton** (`glpat-...`) tout de suite : GitLab ne l'affiche **qu'une seule fois**. Le garder dans un gestionnaire de mots de passe, jamais dans le dépôt.
+- [ ] Si le jeton est perdu : le révoquer sur la même page et en générer un nouveau.
+
+### 2.2 Cloner le dépôt GitLab
+
+- [ ] Dans WSL, configurer Git pour mémoriser le jeton (sinon il est redemandé à chaque `push`) :
   ```bash
   git config --global credential.helper store
   ```
-- [ ] Cloner le dépôt GitLab (il contient seulement un `README.md` pour l'instant) :
+  Il est alors enregistré en clair dans `~/.git-credentials` (hors du dépôt).
+- [ ] Cloner (le dépôt contient seulement un `README.md` pour l'instant) :
   ```bash
   cd ~
   git clone https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops.git
   cd monteil-langard_tp-devops
   ```
-  Identifiant demandé : votre nom d'utilisateur GitLab. Mot de passe : le jeton.
+  À la demande : **Username** = votre nom d'utilisateur GitLab, **Password** = le jeton `glpat-...` (rien ne s'affiche quand on le colle, c'est normal ; clic droit pour coller dans le terminal).
+- [ ] Vérifier : `git remote -v` doit afficher l'URL gitlab.com, et `git log --oneline` le commit du README.
+
+### 2.3 Branche et arborescence
+
 - [ ] **Organisation des branches** : chacun réalise toute son infra, donc chacun travaille sur **sa propre branche**, et on fusionne dans `main` par **merge request** (l'autre relit avant de fusionner) :
   ```bash
   git switch -c monteil      # ou : git switch -c langard
