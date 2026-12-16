@@ -51,17 +51,17 @@ Cochez les cases au fur et à mesure (dans votre copie locale ou dans les issues
 
 Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (déjà installé sur nos machines).
 
-- [ ] Ouvrir WSL : touche Windows, taper `wsl` puis Entrée. Ou depuis PowerShell / le Terminal Windows :
+- [x] Ouvrir WSL : touche Windows, taper `wsl` puis Entrée. Ou depuis PowerShell / le Terminal Windows :
   ```powershell
   wsl ~
   ```
   (`wsl -l -v` liste les distributions installées, `wsl -d <NomDistribution> ~` en ouvre une précise.)
-- [ ] Dans le terminal WSL, installer les outils (le client OpenStack **depuis apt**, comme demandé) :
+- [x] Dans le terminal WSL, installer les outils (le client OpenStack **depuis apt**, comme demandé) :
   ```bash
   sudo apt update && sudo apt install -y python3-openstackclient shellcheck git openssh-client
   openstack --version
   ```
-- [ ] Configurer Git **avec son propre nom** (l'historique est noté) :
+- [x] Configurer Git **avec son propre nom** (l'historique est noté) :
   ```bash
   git config --global user.name "Prénom Nom"
   git config --global user.email "adresse@exemple.fr"
