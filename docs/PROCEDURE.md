@@ -103,17 +103,17 @@ Deux dépôts, deux usages :
 
 On pousse en **HTTPS avec un jeton** : pas besoin de clé SSH, donc on ne touche pas à la config SSH. Le jeton remplace le mot de passe GitLab dans Git.
 
-- [ ] Sur gitlab.com : avatar en haut à gauche > **Edit profile** > menu de gauche **Access > Personal access tokens** (ou directement <https://gitlab.com/-/user_settings/personal_access_tokens>).
-- [ ] Dans le cadre « Personal access tokens », cliquer sur la flèche de **Generate token** et choisir **Legacy token** (le plus simple ; « Fine-grained token » est en bêta).
-- [ ] Remplir le formulaire :
+- [x] Sur gitlab.com : avatar en haut à gauche > **Edit profile** > menu de gauche **Access > Personal access tokens** (ou directement <https://gitlab.com/-/user_settings/personal_access_tokens>).
+- [x] Dans le cadre « Personal access tokens », cliquer sur la flèche de **Generate token** et choisir **Legacy token** (le plus simple ; « Fine-grained token » est en bêta).
+- [x] Remplir le formulaire :
   | Champ | Valeur |
   |---|---|
   | Token name | `tp-devops-wsl` |
   | Description | `Git push from WSL for the TP DevOps` (facultatif) |
   | Expiration date | `2026-12-31` (après le rendu du 20/12) |
   | Scopes | cocher **`read_repository`** et **`write_repository`**, rien d'autre |
-- [ ] Cliquer sur **Generate token** (ou **Create token**) en bas, puis **copier le jeton** (`glpat-...`) tout de suite : GitLab ne l'affiche **qu'une seule fois**. Le garder dans un gestionnaire de mots de passe, jamais dans le dépôt.
-- [ ] Si le jeton est perdu : le révoquer sur la même page et en générer un nouveau.
+- [x] Cliquer sur **Generate token** (ou **Create token**) en bas, puis **copier le jeton** (`glpat-...`) tout de suite : GitLab ne l'affiche **qu'une seule fois**. Le garder dans un gestionnaire de mots de passe, jamais dans le dépôt.
+- [x] Si le jeton est perdu : le révoquer sur la même page et en générer un nouveau.
 
 ### 2.2 Cloner le dépôt GitLab
 
