@@ -182,7 +182,7 @@ Pour ne pas toucher à la config SSH de l'utilisateur, ces clés sont rangées d
 - [ ] Exemple de contenu :
   ```bash
   #!/usr/bin/env bash
-  # shellcheck disable=SC2034  # Variables are used by the scripts that source this file.
+  # shellcheck disable=SC2034
 
   STUDENT1_NAME="monteil"
   STUDENT2_NAME="langard"
@@ -206,6 +206,8 @@ Pour ne pas toucher à la config SSH de l'utilisateur, ces clés sont rangées d
   DEV_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... dev"
   ```
   Les noms de variables sont assez explicites pour se passer de commentaires.
+
+  La ligne `# shellcheck disable=SC2034` (juste sous le shebang) est **obligatoire** : sans elle, Shellcheck signale chaque variable comme « inutilisée » (SC2034), car elles ne servent que dans les scripts qui chargent ce fichier avec `source`. Le pipeline CI échouerait.
 - [ ] **Commit n°2** :
   ```bash
   shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
