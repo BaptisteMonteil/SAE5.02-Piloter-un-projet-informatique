@@ -3,6 +3,7 @@
 Espace de travail commun du binôme pour le TP d'évaluation Cloud/DevOps. **Chacun réalise toute l'infrastructure de son côté**, en suivant la même procédure.
 
 - **Sujet complet (copie fidèle de l'énoncé)** : [docs/SUJET.md](docs/SUJET.md)
+- **Dépôt du rendu (code)** : <https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops> (privé)
 - **Source officielle** : <https://gitlab.com/jlegrand.courses/tp_butrt3_eval>
 - **👉 Procédure détaillée étape par étape** : [docs/PROCEDURE.md](docs/PROCEDURE.md)
 - **Suivi des tâches** : [docs/TACHES.md](docs/TACHES.md) et les [issues GitHub](../../issues)
@@ -70,7 +71,7 @@ Espace de travail commun du binôme pour le TP d'évaluation Cloud/DevOps. **Cha
 - Si une IA générative est utilisée : **paragraphe dédié dans le readme** (outil, méthode de travail).
 - Dernier push : **20 décembre 2026** au plus tard.
 
-> ℹ️ Ce dépôt GitHub sert d'espace de préparation commun. Le rendu final doit être poussé sur le dépôt privé gitlab.com (on peut ajouter gitlab comme second remote : `git remote add gitlab <url>`).
+> ℹ️ Ce dépôt GitHub ne contient que nos notes (sujet, procédure, suivi). **Tout le code se commite sur le dépôt GitLab privé [monteil-langard_tp-devops](https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops)**, accessible à nous deux et au formateur.
 
 ## 5. Critères d'évaluation (à garder en tête)
 

@@ -31,7 +31,7 @@ Cochez les cases au fur et à mesure (dans votre copie locale ou dans les issues
 
 0. [Préparer son poste Windows 11 (WSL)](#étape-0--préparer-son-poste-windows-11-wsl)
 1. [Accès à l'OpenStack de l'IUT](#étape-1--accès-à-lopenstack-de-liut)
-2. [Récupérer le dépôt et créer l'arborescence](#étape-2--récupérer-le-dépôt-et-créer-larborescence)
+2. [Récupérer le dépôt GitLab et créer l'arborescence](#étape-2--récupérer-le-dépôt-gitlab-et-créer-larborescence)
 3. [Clés SSH (à la main, pas par script)](#étape-3--clés-ssh-à-la-main-pas-par-script)
 4. [Fichier de variables](#étape-4--fichier-de-variables-configvariablessh)
 5. [Fichier de fonctions](#étape-5--fichier-de-fonctions-libfunctionssh)
@@ -44,6 +44,7 @@ Cochez les cases au fur et à mesure (dans votre copie locale ou dans les issues
 12. [Vérifications](#étape-12--vérifications)
 13. [Pipeline GitLab CI Shellcheck](#étape-13--pipeline-gitlab-ci-shellcheck)
 14. [README final et rendu](#étape-14--readme-final-et-rendu-avant-le-20122026)
+15. [Plan de commits](#plan-de-commits) : quand commiter et avec quel message (en anglais)
 
 ---
 
@@ -89,24 +90,42 @@ Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (déjà insta
   ```
 - [ ] ⚠️ Ne **jamais** committer ce fichier (il est dans `.gitignore`).
 
-## Étape 2 – Récupérer le dépôt et créer l'arborescence
+## Étape 2 – Récupérer le dépôt GitLab et créer l'arborescence
 
-- [ ] Cloner le dépôt commun et créer sa branche :
+Deux dépôts, deux usages :
+
+| Dépôt | Usage | Accès |
+|---|---|---|
+| **GitLab** [`BaptisteMonteil/monteil-langard_tp-devops`](https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops) | **Le rendu** : tout le code (scripts, variables, CI, README). C'est **le seul** où l'on commite le code. | privé : nous deux + le formateur |
+| GitHub `sae5.02-piloter-un-projet-informatique` | Nos notes : sujet, procédure, suivi des tâches. **Aucun code ici.** | nous deux |
+
+- [ ] Créer un **jeton d'accès personnel** GitLab pour pousser en HTTPS (cela évite de toucher à la config SSH) : sur gitlab.com, avatar > **Edit profile > Access tokens > Add new token**, portées `read_repository` et `write_repository`, expiration après le 20/12. Copier le jeton : il sert de **mot de passe** au moment du `git push`.
+- [ ] Optionnel, pour ne pas le retaper à chaque push :
+  ```bash
+  git config --global credential.helper store
+  ```
+- [ ] Cloner le dépôt GitLab (il contient seulement un `README.md` pour l'instant) :
   ```bash
   cd ~
-  git clone https://github.com/BaptisteMonteil/sae5.02-piloter-un-projet-informatique.git
-  cd sae5.02-piloter-un-projet-informatique
-  git switch -c infra-<prenom>
+  git clone https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops.git
+  cd monteil-langard_tp-devops
   ```
-- [ ] Créer l'arborescence :
+  Identifiant demandé : votre nom d'utilisateur GitLab. Mot de passe : le jeton.
+- [ ] **Organisation des branches** : chacun réalise toute son infra, donc chacun travaille sur **sa propre branche**, et on fusionne dans `main` par **merge request** (l'autre relit avant de fusionner) :
   ```bash
-  mkdir -p config lib cloud-init
+  git switch -c monteil      # ou : git switch -c langard
+  ```
+- [ ] Créer l'arborescence et les fichiers de protection :
+  ```bash
+  mkdir -p config lib
   touch deploy.sh destroy.sh config/variables.sh lib/functions.sh .gitlab-ci.yml
   chmod +x deploy.sh destroy.sh
+  printf '%s\n' '*openrc*' 'clouds.yaml' '*.pem' '*.key' 'id_*' > .gitignore
+  printf '%s\n' '*.sh text eol=lf' '*.yml text eol=lf' '*.yaml text eol=lf' > .gitattributes
   ```
-- [ ] Premier commit : `git add . && git commit -m "chore: crée l'arborescence du projet"`.
+- [ ] **Commit n°1** (voir la section [Plan de commits](#plan-de-commits) en bas de page pour la méthode et le texte).
 
-> Commitez **à chaque étape** qui marche (petits commits, messages clairs) : c'est noté.
+> On commite **à la fin de chaque étape qui fonctionne**, jamais du code qui casse Shellcheck. Le nombre, le contenu et les messages des commits sont notés, ainsi que la répartition du travail entre nous deux.
 
 ## Étape 3 – Clés SSH (à la main, pas par script)
 
@@ -134,7 +153,7 @@ Pour ne pas toucher à la config SSH de l'utilisateur, ces clés sont rangées d
   # shellcheck disable=SC2034  # Variables are used by the scripts that source this file.
 
   STUDENT1_NAME="monteil"
-  STUDENT2_NAME="colleaguename"
+  STUDENT2_NAME="langard"
 
   IMAGE_NAME="debian-13-generic-cloud-v2026.02"
   EXTERNAL_NETWORK_ID="6f25282c-0ad5-4f3d-bba0-563d09c7f6b8"
@@ -155,7 +174,7 @@ Pour ne pas toucher à la config SSH de l'utilisateur, ces clés sont rangées d
   DEV_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... dev"
   ```
   Les noms de variables sont assez explicites pour se passer de commentaires.
-- [ ] Commit : `feat: ajoute le fichier de variables`.
+- [ ] **Commit n°2** (voir [Plan de commits](#plan-de-commits)).
 
 ## Étape 5 – Fichier de fonctions `lib/functions.sh`
 
@@ -185,6 +204,8 @@ Fonctions réutilisables, appelées par `deploy.sh` et `destroy.sh`. Noms **en a
   ```
 - [ ] **Idempotence** (relancer le script sans erreur) : `resource_exists network "$network_name" || openstack network create "$network_name"`.
 - [ ] Récupérer un ID proprement : `openstack ... -f value -c id`.
+
+- [ ] **Commit n°3 et n°4** (voir [Plan de commits](#plan-de-commits)).
 
 ## Étape 6 – Réseau, sous-réseau, routeur
 
@@ -217,6 +238,8 @@ Fonctions : `create_network`, `create_subnet`, `create_router`. Rôles pour le n
   ```
 - [ ] Vérifier : `openstack router show <nom-du-routeur>`.
 
+- [ ] **Commit n°5** (voir [Plan de commits](#plan-de-commits)).
+
 ## Étape 7 – Groupes de sécurité (moindre privilège)
 
 Fonctions : `create_security_group`, `allow_ingress_tcp_port`, `allow_ingress_icmp`, et `create_security_groups` qui crée les 4 groupes. Un groupe par VM. Les règles **sortantes** sont créées automatiquement ; on ajoute seulement les règles **entrantes**.
@@ -248,6 +271,8 @@ Fonctions : `create_security_group`, `allow_ingress_tcp_port`, `allow_ingress_ic
 - [ ] Pour `sg-backup` : SSH et ICMP **par IP source** `192.168.30.10/32`, `.11/32`, `.12/32` (ou `--remote-group` vers les groupes des 3 autres VMs).
 - [ ] ⚠️ Ne pas attacher le groupe `default` aux VMs (il autorise trop de choses) : le groupe est précisé sur chaque port.
 - [ ] Les ports autorisés peuvent aussi aller dans `variables.sh` (ex. `WEB_TCP_PORTS=(22 80 443)`).
+
+- [ ] **Commit n°6** (voir [Plan de commits](#plan-de-commits)).
 
 ## Étape 8 – cloud-init
 
@@ -287,6 +312,8 @@ Fonction : `generate_cloud_init_user_data <role>`, qui écrit un fichier `user-d
   | backup | **pas d'utilisateur `dev`** |
 - [ ] Paquets : `nginx` + `postgresql` sur recette/preprod/prod, `rsync` sur backup.
 - [ ] Valider un fichier généré sur une VM : `sudo cloud-init schema --system`.
+
+- [ ] **Commit n°7 et n°8** (voir [Plan de commits](#plan-de-commits)).
 
 ## Étape 9 – Ports, VMs et IP flottantes
 
@@ -328,6 +355,8 @@ Fonctions : `create_port_with_fixed_ip`, `create_server`, `attach_floating_ip`, 
   ```
 - [ ] Fonction `print_deployment_summary` : nom de chaque VM, IP fixe, IP flottante.
 
+- [ ] **Commit n°9 et n°10** (voir [Plan de commits](#plan-de-commits)).
+
 ## Étape 10 – Script `deploy.sh`
 
 - [ ] Structure (le script principal se lit comme une liste d'étapes, sans commentaire) :
@@ -357,6 +386,8 @@ Fonctions : `create_port_with_fixed_ip`, `create_server`, `attach_floating_ip`, 
 - [ ] Gestion d'erreurs : `set -euo pipefail`, messages clairs en anglais, code de retour ≠ 0 en cas d'échec, `trap '...' ERR` éventuel pour signaler l'étape qui a échoué.
 - [ ] Tester : `./deploy.sh test-<prenom>` (utilisez un nom de client différent de votre binôme si vous êtes sur le même projet OpenStack).
 
+- [ ] **Commit n°11** (voir [Plan de commits](#plan-de-commits)).
+
 ## Étape 11 – Script `destroy.sh`
 
 Même paramètre, supprime **tout** dans l'ordre inverse des dépendances, sans erreur si une ressource n'existe déjà plus.
@@ -370,6 +401,8 @@ Fonctions : `delete_floating_ips`, `delete_servers`, `delete_ports`, `delete_rou
   5. sous-réseau puis réseau : `openstack subnet delete`, `openstack network delete` ;
   6. groupes de sécurité : `openstack security group delete`.
 - [ ] Vérifier qu'il ne reste rien : `openstack server list`, `openstack network list`, `openstack security group list`, `openstack floating ip list`, `openstack router list`.
+
+- [ ] **Commit n°12** (voir [Plan de commits](#plan-de-commits)).
 
 ## Étape 12 – Vérifications
 
@@ -400,6 +433,8 @@ Pour ne pas non plus remplir `~/.ssh/known_hosts` avec les VMs de test, on peut 
 - [ ] Nommage : toutes les ressources sont en `<etudiant1>.<etudiant2>.<client>.<role>`.
 - [ ] Lancer `./destroy.sh <client>` puis vérifier que **tout** a disparu.
 
+- [ ] **Commit n°14 (corrections `fix:`)** (voir [Plan de commits](#plan-de-commits)).
+
 ## Étape 13 – Pipeline GitLab CI Shellcheck
 
 - [ ] Vérifier en local d'abord :
@@ -417,18 +452,60 @@ Pour ne pas non plus remplir `~/.ssh/known_hosts` avec les VMs de test, on peut 
     script:
       - shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
   ```
-- [ ] Après un push sur GitLab : **CI/CD > Pipelines**, le job doit être vert.
+- [ ] Après un push sur GitLab : **Build > Pipelines**, le job doit être vert.
+
+- [ ] **Commit n°13** (voir [Plan de commits](#plan-de-commits)).
 
 ## Étape 14 – README final et rendu (avant le 20/12/2026)
 
-- [ ] Créer sur **gitlab.com** un dépôt **privé** dont le nom contient **vos deux noms** (ex. `tp-cloud-monteil-collegue`).
-- [ ] **Manage > Members** : ajouter le formateur avec le rôle **Developer**, et ajouter son binôme.
-- [ ] Ajouter GitLab comme second remote et pousser :
-  ```bash
-  git remote add gitlab https://gitlab.com/<compte>/<depot>.git
-  git push gitlab main
-  ```
+Le dépôt GitLab [`monteil-langard_tp-devops`](https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops) existe déjà, il est privé et contient nos deux noms.
+
+- [ ] Vérifier dans **Manage > Members** : nous deux (Maintainer) et le formateur avec le rôle **Developer**, personne d'autre.
+- [ ] Fusionner les branches dans `main` par merge request : **Code > Merge requests > New merge request**, branche source `monteil` (ou `langard`), cible `main`. L'autre relit, puis **Merge**.
 - [ ] README final (critères notés) : **objectif**, **prérequis** (WSL/Linux, client OpenStack, openrc, clés SSH), **utilisation** (`./deploy.sh <client>`, `./destroy.sh <client>`, accès SSH par rebond), **répartition du travail**.
 - [ ] Paragraphe **IA générative** si utilisée : outil(s), pour quoi faire, méthode de travail.
-- [ ] Dernier push **au plus tard le 20 décembre 2026**, pipeline vert.
+- [ ] Dernier push **au plus tard le 20 décembre 2026**, pipeline vert sur `main`.
 - [ ] Préparer l'oral : chacun doit pouvoir expliquer **tout** le code.
+
+## Plan de commits
+
+### Comment commiter
+
+Depuis le dossier du dépôt GitLab, à la fin d'une étape qui fonctionne :
+
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+git status
+git add <fichiers de l'étape>
+git commit -m "<titre>" -m "<explication>"
+git push -u origin <votre-branche>
+```
+
+- Le **titre** (1er `-m`) : en anglais, à l'impératif, moins de 72 caractères, préfixé par le type (`feat`, `fix`, `chore`, `ci`, `docs`).
+- L'**explication** (2e `-m`) : en anglais, ce qui a été fait et pourquoi.
+- Ajouter **uniquement** les fichiers de l'étape (`git add <fichier>`), pas `git add .` à l'aveugle : vérifier avec `git status` qu'aucun `openrc` ni clé privée ne part.
+- Après un `git push`, vérifier le pipeline dans **Build > Pipelines** (à partir du commit n°13).
+
+### Quand et avec quel texte
+
+| N° | Quand | Fichiers | Titre | Explication |
+|---|---|---|---|---|
+| 1 | Fin étape 2 | `.gitignore`, `.gitattributes`, `deploy.sh`, `destroy.sh`, `config/`, `lib/` | `chore: add project structure and git settings` | `Create the script skeleton, ignore OpenStack credentials and private keys, and force LF line endings for shell scripts.` |
+| 2 | Fin étape 4 | `config/variables.sh` | `feat(config): add deployment variables` | `Declare image, flavors, fixed IPs, external network, DNS, packages and SSH public keys in a single file so scripts contain no hard-coded values.` |
+| 3 | Étape 5 (log, erreurs, vérifs) | `lib/functions.sh` | `feat(lib): add logging and input validation functions` | `Add log_info, log_error, exit_with_error, check_client_name_argument and check_openstack_credentials to fail early with clear messages.` |
+| 4 | Fin étape 5 | `lib/functions.sh` | `feat(lib): add resource naming and existence helpers` | `Build every resource name as <student1>.<student2>.<client>.<role> and check if a resource already exists so the deployment can be re-run safely.` |
+| 5 | Fin étape 6 | `lib/functions.sh` | `feat(network): create network, subnet and router` | `Create the client network with subnet 192.168.30.0/24 and the school DNS, and a router with the iwan external gateway.` |
+| 6 | Fin étape 7 | `lib/functions.sh` (+ `config/variables.sh` si ports ajoutés) | `feat(security): add least-privilege security groups` | `Create one security group per VM: web ports and ICMP from anywhere, PostgreSQL only on recette and preprod, SSH and ICMP on backup only from the three other VMs.` |
+| 7 | Étape 8 (base) | `lib/functions.sh` | `feat(cloud-init): generate user-data for each VM` | `Generate cloud-init user-data with system upgrade, hostname from the role, common and role-specific packages, and ansible and admin users with passwordless sudo.` |
+| 8 | Fin étape 8 | `lib/functions.sh` | `feat(cloud-init): set dev user permissions per environment` | `Give dev sudo on recette, a non-sudo account on preprod and prod, and no account on backup.` |
+| 9 | Étape 9 (ports + VMs) | `lib/functions.sh` | `feat(compute): create ports with fixed IPs and servers` | `Create a port with the fixed IP and security group of each VM, then boot the server on that port with its cloud-init user-data.` |
+| 10 | Fin étape 9 | `lib/functions.sh` | `feat(compute): attach floating IPs except on backup` | `Allocate a floating IP on iwan for recette, preprod and prod, tracked by its description, and print a deployment summary.` |
+| 11 | Fin étape 10 | `deploy.sh` | `feat: add deploy script` | `Deploy the whole client infrastructure from the client name only, with strict mode and error handling.` |
+| 12 | Fin étape 11 | `destroy.sh` (+ `lib/functions.sh`) | `feat: add destroy script` | `Delete every resource of a client in dependency order: floating IPs, servers, ports, router, subnet, network and security groups. Missing resources are skipped.` |
+| 13 | Fin étape 13 | `.gitlab-ci.yml` | `ci: add shellcheck pipeline` | `Run shellcheck on every push using gitlab.com shared runners.` |
+| 14 | Pendant l'étape 12, à chaque bug | fichiers corrigés | `fix(<partie>): <ce qui est corrigé>` | Ex. : `fix(security): restrict backup SSH to internal VMs` / `Backup was reachable from the whole subnet; allow only the three VM fixed IPs.` |
+| 15 | Étape 14 | `README.md` | `docs: write README with goal, prerequisites and usage` | `Describe the project goal, required tools and credentials, how to run deploy and destroy, and how to reach the backup VM through a jump host.` |
+| 16 | Étape 14 | `README.md` | `docs: add generative AI usage section` | `Explain which AI tools were used, for what, and how their output was checked.` |
+
+Le commit n°13 (CI) peut être fait plus tôt, juste après le n°1, pour profiter de Shellcheck à chaque push.
+Il n'y a pas d'obligation de suivre ces numéros à la lettre : l'important est un commit par étape fonctionnelle, avec un message clair.
