@@ -67,8 +67,8 @@ Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (déjà insta
   git config --global user.email "adresse@exemple.fr"
   git config --global core.autocrlf input   # évite les fins de ligne Windows (\r) qui cassent Bash
   ```
-- [ ] Travailler **dans le système de fichiers Linux** (`~/`), pas dans `/mnt/c/...` (plus lent et problèmes de droits/fins de ligne).
-- [ ] Optionnel : VS Code + extension « WSL » (lancer `code .` depuis le terminal WSL) et extension « ShellCheck ».
+- [x] Travailler **dans le système de fichiers Linux** (`~/`), pas dans `/mnt/c/...` (plus lent et problèmes de droits/fins de ligne).
+- [x] Optionnel : VS Code + extension « WSL » (lancer `code .` depuis le terminal WSL) et extension « ShellCheck ».
 
 ## Étape 1 – Accès à l'OpenStack de l'IUT
 
