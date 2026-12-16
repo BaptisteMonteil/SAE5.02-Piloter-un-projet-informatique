@@ -1,10 +1,11 @@
 # SAE 5.02 – TP d'évaluation Cloud Computing & DevOps (BUT3 RT)
 
-Espace de travail commun du binôme pour le TP d'évaluation Cloud/DevOps.
+Espace de travail commun du binôme pour le TP d'évaluation Cloud/DevOps. **Chacun réalise toute l'infrastructure de son côté**, en suivant la même procédure.
 
 - **Sujet complet (copie fidèle de l'énoncé)** : [docs/SUJET.md](docs/SUJET.md)
 - **Source officielle** : <https://gitlab.com/jlegrand.courses/tp_butrt3_eval>
-- **Répartition des tâches et suivi** : [docs/TACHES.md](docs/TACHES.md) et les [issues GitHub](../../issues)
+- **👉 Procédure détaillée étape par étape** : [docs/PROCEDURE.md](docs/PROCEDURE.md)
+- **Suivi des tâches** : [docs/TACHES.md](docs/TACHES.md) et les [issues GitHub](../../issues)
 - **Règles de travail à deux** : [CONTRIBUTING.md](CONTRIBUTING.md)
 
 > ⏰ **Date limite : dernier push au plus tard le 20 décembre 2026**, sur le dépôt **privé gitlab.com** (voir « Livrable »).
@@ -102,6 +103,7 @@ Espace de travail commun du binôme pour le TP d'évaluation Cloud/DevOps.
 ├── destroy.sh              # ./destroy.sh <client>
 └── docs/
     ├── SUJET.md
+    ├── PROCEDURE.md
     └── TACHES.md
 ```
 

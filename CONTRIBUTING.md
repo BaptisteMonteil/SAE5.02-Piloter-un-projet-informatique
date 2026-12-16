@@ -4,7 +4,7 @@ L'historique Git est noté (nombre et contenu des commits, messages, répartitio
 
 ## Workflow
 
-1. Prendre une issue et se l'assigner.
+1. Suivre [docs/PROCEDURE.md](docs/PROCEDURE.md) ; chacun fait toute son infra, les issues servent de suivi commun.
 2. Créer une branche depuis `main` : `git switch -c feat/<sujet>` (ex. `feat/security-groups`, `fix/destroy-order`).
 3. Commits petits et fréquents, messages clairs au présent :
    - `feat: ajoute la création du routeur vers iwan`
