@@ -117,19 +117,19 @@ On pousse en **HTTPS avec un jeton** : pas besoin de clé SSH, donc on ne touche
 
 ### 2.2 Cloner le dépôt GitLab
 
-- [ ] Dans WSL, configurer Git pour mémoriser le jeton (sinon il est redemandé à chaque `push`) :
+- [x] Dans WSL, configurer Git pour mémoriser le jeton (sinon il est redemandé à chaque `push`) :
   ```bash
   git config --global credential.helper store
   ```
   Il est alors enregistré en clair dans `~/.git-credentials` (hors du dépôt).
-- [ ] Cloner (le dépôt contient seulement un `README.md` pour l'instant) :
+- [x] Cloner (le dépôt contient seulement un `README.md` pour l'instant) :
   ```bash
   cd ~
   git clone https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops.git
   cd monteil-langard_tp-devops
   ```
   À la demande : **Username** = votre nom d'utilisateur GitLab, **Password** = le jeton `glpat-...` (rien ne s'affiche quand on le colle, c'est normal ; clic droit pour coller dans le terminal).
-- [ ] Vérifier : `git remote -v` doit afficher l'URL gitlab.com, et `git log --oneline` le commit du README.
+- [x] Vérifier : `git remote -v` doit afficher l'URL gitlab.com, et `git log --oneline` le commit du README.
 
 ### 2.3 Branche et arborescence
 
