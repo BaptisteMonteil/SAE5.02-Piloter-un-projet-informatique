@@ -6,6 +6,27 @@ Cochez les cases au fur et à mesure (dans votre copie locale ou dans les issues
 > Les commandes sont des **exemples pour comprendre et tester à la main**. Le script final doit les enchaîner automatiquement, sans aucune question à l'utilisateur, en lisant toutes les valeurs dans `config/variables.sh`.
 > À l'oral, il faut savoir expliquer chaque ligne : prenez le temps de tester chaque commande à la main avant de l'automatiser.
 
+## Règles de code demandées par le formateur
+
+- **Scripts entièrement en anglais** : noms de fichiers, variables, fonctions, messages affichés et commentaires.
+- **Fonctions au nom explicite**, qui disent ce qu'elles font : `create_security_group`, `attach_floating_ip`, `delete_router`… (pas de `f1`, `do_stuff`, `creer_reseau`).
+- **Pas de commentaire inutile** qui répète le nom de la fonction ou la ligne de code :
+  ```bash
+  # ❌ À éviter
+  create_network() {   # Create the network
+      ...
+  }
+
+  # ✅ Le nom suffit : pas de commentaire
+  create_network() {
+      ...
+  }
+
+  # ✅ Commentaire utile : il explique un POURQUOI qui ne se lit pas dans le code
+  # Floating IPs cannot be named, so they are tracked by their description.
+  ```
+- **Ne pas toucher à la configuration SSH de l'utilisateur** : les scripts et la procédure ne modifient ni `~/.ssh/config`, ni les clés de `~/.ssh`, ni l'agent SSH. Les options nécessaires sont passées directement sur la ligne de commande `ssh`.
+
 ## Sommaire
 
 0. [Préparer son poste Windows 11 (WSL)](#étape-0--préparer-son-poste-windows-11-wsl)
@@ -28,14 +49,14 @@ Cochez les cases au fur et à mesure (dans votre copie locale ou dans les issues
 
 ## Étape 0 – Préparer son poste Windows 11 (WSL)
 
-Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (Linux intégré à Windows).
+Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (déjà installé sur nos machines).
 
-- [ ] Ouvrir **PowerShell en administrateur** et installer Debian :
+- [ ] Ouvrir WSL : touche Windows, taper `wsl` puis Entrée. Ou depuis PowerShell / le Terminal Windows :
   ```powershell
-  wsl --install -d Debian
+  wsl ~
   ```
-  Redémarrer si demandé, puis lancer « Debian » depuis le menu Démarrer et créer son utilisateur Linux.
-- [ ] Dans le terminal Debian, installer les outils (le client OpenStack **depuis apt**, comme demandé) :
+  (`wsl -l -v` liste les distributions installées, `wsl -d <NomDistribution> ~` en ouvre une précise.)
+- [ ] Dans le terminal WSL, installer les outils (le client OpenStack **depuis apt**, comme demandé) :
   ```bash
   sudo apt update && sudo apt install -y python3-openstackclient shellcheck git openssh-client
   openstack --version
@@ -47,7 +68,7 @@ Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (Linux intég
   git config --global core.autocrlf input   # évite les fins de ligne Windows (\r) qui cassent Bash
   ```
 - [ ] Travailler **dans le système de fichiers Linux** (`~/`), pas dans `/mnt/c/...` (plus lent et problèmes de droits/fins de ligne).
-- [ ] Optionnel : VS Code + extension « WSL » (lancer `code .` depuis le terminal Debian) et extension « ShellCheck ».
+- [ ] Optionnel : VS Code + extension « WSL » (lancer `code .` depuis le terminal WSL) et extension « ShellCheck ».
 
 ## Étape 1 – Accès à l'OpenStack de l'IUT
 
@@ -90,14 +111,17 @@ Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (Linux intég
 ## Étape 3 – Clés SSH (à la main, pas par script)
 
 Le sujet interdit la génération automatique de clés par les scripts : on les génère **une fois à la main**, et on colle les **clés publiques** dans le fichier de variables.
+Pour ne pas toucher à la config SSH de l'utilisateur, ces clés sont rangées dans un **dossier dédié au TP**, hors de `~/.ssh` et hors du dépôt.
 
-- [ ] Générer une clé par utilisateur (ou au minimum une clé personnelle) :
+- [ ] Générer une clé par utilisateur :
   ```bash
-  ssh-keygen -t ed25519 -f ~/.ssh/tp_ansible -C "ansible"
-  ssh-keygen -t ed25519 -f ~/.ssh/tp_admin   -C "admin"
-  ssh-keygen -t ed25519 -f ~/.ssh/tp_dev     -C "dev"
-  cat ~/.ssh/tp_*.pub     # ce sont ces lignes qui vont dans variables.sh
+  mkdir -p ~/tp-cloud-keys && chmod 700 ~/tp-cloud-keys
+  ssh-keygen -t ed25519 -f ~/tp-cloud-keys/ansible -C "ansible"
+  ssh-keygen -t ed25519 -f ~/tp-cloud-keys/admin   -C "admin"
+  ssh-keygen -t ed25519 -f ~/tp-cloud-keys/dev     -C "dev"
+  cat ~/tp-cloud-keys/*.pub
   ```
+  Ce sont les lignes affichées par `cat` qui vont dans `variables.sh`.
 - [ ] Ne jamais mettre les clés **privées** (fichiers sans `.pub`) dans le dépôt.
 
 ## Étape 4 – Fichier de variables `config/variables.sh`
@@ -107,85 +131,95 @@ Le sujet interdit la génération automatique de clés par les scripts : on les 
 - [ ] Exemple de contenu :
   ```bash
   #!/usr/bin/env bash
-  # Variables du déploiement (aucune valeur en dur dans les scripts)
+  # shellcheck disable=SC2034  # Variables are used by the scripts that source this file.
 
-  # Nommage : <etudiant1>.<etudiant2>.<client>.<role>
-  STUDENT1="monteil"
-  STUDENT2="nomcollegue"
+  STUDENT1_NAME="monteil"
+  STUDENT2_NAME="colleaguename"
 
-  # OpenStack
-  IMAGE="debian-13-generic-cloud-v2026.02"
-  EXTERNAL_NETWORK_ID="6f25282c-0ad5-4f3d-bba0-563d09c7f6b8"   # iwan
+  IMAGE_NAME="debian-13-generic-cloud-v2026.02"
+  EXTERNAL_NETWORK_ID="6f25282c-0ad5-4f3d-bba0-563d09c7f6b8"
   DNS_SERVER="10.26.255.253"
   SUBNET_CIDR="192.168.30.0/24"
 
-  # VMs : rôle -> IP / flavor / IP flottante (oui/non)
-  ROLES=("vm-recette" "vm-preprod" "vm-prod" "vm-backup")
-  declare -A VM_IP=(     [vm-recette]="192.168.30.10" [vm-preprod]="192.168.30.11" [vm-prod]="192.168.30.12" [vm-backup]="192.168.30.13" )
-  declare -A VM_FLAVOR=( [vm-recette]="m1.nano"       [vm-preprod]="m1.micro"      [vm-prod]="m1.micro"      [vm-backup]="m1.nano" )
-  declare -A VM_FLOATING=( [vm-recette]="yes" [vm-preprod]="yes" [vm-prod]="yes" [vm-backup]="no" )
+  VM_ROLES=("vm-recette" "vm-preprod" "vm-prod" "vm-backup")
+  declare -A VM_FIXED_IP=(       [vm-recette]="192.168.30.10" [vm-preprod]="192.168.30.11" [vm-prod]="192.168.30.12" [vm-backup]="192.168.30.13" )
+  declare -A VM_FLAVOR=(         [vm-recette]="m1.nano"       [vm-preprod]="m1.micro"      [vm-prod]="m1.micro"      [vm-backup]="m1.nano" )
+  declare -A VM_HAS_FLOATING_IP=( [vm-recette]="true" [vm-preprod]="true" [vm-prod]="true" [vm-backup]="false" )
 
-  # Paquets
   COMMON_PACKAGES=("vim" "git" "curl" "htop" "python3")
-  WEB_PACKAGES=("nginx" "postgresql")
-  BACKUP_PACKAGES=("rsync")
+  WEB_SERVER_PACKAGES=("nginx" "postgresql")
+  BACKUP_SERVER_PACKAGES=("rsync")
 
-  # Clés SSH publiques (copiées depuis ~/.ssh/tp_*.pub)
-  SSH_KEY_ANSIBLE="ssh-ed25519 AAAA... ansible"
-  SSH_KEY_ADMIN="ssh-ed25519 AAAA... admin"
-  SSH_KEY_DEV="ssh-ed25519 AAAA... dev"
+  ANSIBLE_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... ansible"
+  ADMIN_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... admin"
+  DEV_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... dev"
   ```
+  Les noms de variables sont assez explicites pour se passer de commentaires.
 - [ ] Commit : `feat: ajoute le fichier de variables`.
 
 ## Étape 5 – Fichier de fonctions `lib/functions.sh`
 
-Fonctions réutilisables, appelées par `deploy.sh` et `destroy.sh`.
+Fonctions réutilisables, appelées par `deploy.sh` et `destroy.sh`. Noms **en anglais**, verbe + objet, qui disent exactement ce que fait la fonction.
 
 - [ ] Fonctions de base à écrire :
-  - `log_info` / `log_error` : affichage horodaté (erreurs sur `stderr`) ;
-  - `die` : affiche une erreur et quitte avec un code ≠ 0 ;
-  - `check_args` : vérifie qu'il y a **exactement un paramètre** (le nom du client) et qu'il est valide (ex. `^[a-z0-9-]+$`) ;
-  - `check_openstack` : vérifie que `openstack token issue` fonctionne (openrc chargé) ;
-  - `resource_name <role>` : renvoie `${STUDENT1}.${STUDENT2}.${CLIENT}.<role>`.
+  | Fonction | Rôle |
+  |---|---|
+  | `log_info` / `log_error` | affichage horodaté (erreurs sur `stderr`) |
+  | `exit_with_error` | affiche une erreur et quitte avec un code ≠ 0 |
+  | `check_client_name_argument` | vérifie qu'il y a **exactement un paramètre** valide (ex. `^[a-z0-9-]+$`) |
+  | `check_openstack_credentials` | vérifie que `openstack token issue` fonctionne (openrc chargé) |
+  | `build_resource_name <role>` | renvoie `<etudiant1>.<etudiant2>.<client>.<role>` |
+  | `resource_exists <type> <name>` | teste si une ressource existe déjà |
 - [ ] Exemple :
   ```bash
-  resource_name() {
+  build_resource_name() {
       local role="$1"
-      echo "${STUDENT1}.${STUDENT2}.${CLIENT}.${role}"
+      echo "${STUDENT1_NAME}.${STUDENT2_NAME}.${CLIENT_NAME}.${role}"
+  }
+
+  resource_exists() {
+      local resource_type="$1"
+      local resource_name="$2"
+      openstack "$resource_type" show "$resource_name" >/dev/null 2>&1
   }
   ```
-- [ ] Pour l'**idempotence** (relancer le script sans erreur) : tester l'existence avant de créer :
-  ```bash
-  openstack network show "$name" >/dev/null 2>&1 || openstack network create "$name"
-  ```
+- [ ] **Idempotence** (relancer le script sans erreur) : `resource_exists network "$network_name" || openstack network create "$network_name"`.
 - [ ] Récupérer un ID proprement : `openstack ... -f value -c id`.
 
 ## Étape 6 – Réseau, sous-réseau, routeur
 
-Rôles proposés pour le nommage : `network`, `subnet`, `router`.
+Fonctions : `create_network`, `create_subnet`, `create_router`. Rôles pour le nommage : `network`, `subnet`, `router`.
 
-- [ ] Réseau :
+- [ ] Exemple :
   ```bash
-  openstack network create "$(resource_name network)"
+  create_network() {
+      local network_name
+      network_name="$(build_resource_name network)"
+      resource_exists network "$network_name" && return 0
+      log_info "Creating network ${network_name}"
+      openstack network create "$network_name" >/dev/null
+  }
+
+  create_subnet() {
+      openstack subnet create "$(build_resource_name subnet)" \
+          --network "$(build_resource_name network)" \
+          --subnet-range "$SUBNET_CIDR" \
+          --dns-nameserver "$DNS_SERVER" >/dev/null
+  }
+
+  create_router() {
+      local router_name
+      router_name="$(build_resource_name router)"
+      openstack router create "$router_name" >/dev/null
+      openstack router set "$router_name" --external-gateway "$EXTERNAL_NETWORK_ID"
+      openstack router add subnet "$router_name" "$(build_resource_name subnet)"
+  }
   ```
-- [ ] Sous-réseau 192.168.30.0/24 avec le DNS :
-  ```bash
-  openstack subnet create "$(resource_name subnet)" \
-      --network "$(resource_name network)" \
-      --subnet-range "$SUBNET_CIDR" \
-      --dns-nameserver "$DNS_SERVER"
-  ```
-- [ ] Routeur vers `iwan` :
-  ```bash
-  openstack router create "$(resource_name router)"
-  openstack router set "$(resource_name router)" --external-gateway "$EXTERNAL_NETWORK_ID"
-  openstack router add subnet "$(resource_name router)" "$(resource_name subnet)"
-  ```
-- [ ] Vérifier : `openstack router show "$(resource_name router)"`.
+- [ ] Vérifier : `openstack router show <nom-du-routeur>`.
 
 ## Étape 7 – Groupes de sécurité (moindre privilège)
 
-Un groupe par profil. Les règles **sortantes** (egress) sont créées automatiquement ; on ajoute seulement les règles **entrantes**.
+Fonctions : `create_security_group`, `allow_ingress_tcp_port`, `allow_ingress_icmp`, et `create_security_groups` qui crée les 4 groupes. Un groupe par VM. Les règles **sortantes** sont créées automatiquement ; on ajoute seulement les règles **entrantes**.
 
 | Groupe (rôle) | Règles entrantes |
 |---|---|
@@ -193,29 +227,38 @@ Un groupe par profil. Les règles **sortantes** (egress) sont créées automatiq
 | `sg-prod` | TCP 22, 80, 443 + ICMP depuis `0.0.0.0/0` (**pas** 5432) |
 | `sg-backup` | TCP 22 + ICMP **uniquement** depuis 192.168.30.10, .11 et .12 |
 
-- [ ] Exemple pour une règle :
+- [ ] Exemple :
   ```bash
-  sg="$(resource_name sg-prod)"
-  openstack security group create "$sg"
-  for port in 22 80 443; do
-      openstack security group rule create "$sg" --ingress --protocol tcp --dst-port "$port" --remote-ip 0.0.0.0/0
-  done
-  openstack security group rule create "$sg" --ingress --protocol icmp --remote-ip 0.0.0.0/0
+  allow_ingress_tcp_port() {
+      local security_group="$1"
+      local port="$2"
+      local source_cidr="$3"
+      openstack security group rule create "$security_group" \
+          --ingress --protocol tcp --dst-port "$port" --remote-ip "$source_cidr" >/dev/null
+  }
+
+  allow_ingress_icmp() {
+      local security_group="$1"
+      local source_cidr="$2"
+      openstack security group rule create "$security_group" \
+          --ingress --protocol icmp --remote-ip "$source_cidr" >/dev/null
+  }
   ```
-- [ ] Pour `sg-backup` : une règle SSH et une ICMP **par IP source** `192.168.30.10/32`, `.11/32`, `.12/32` (ou `--remote-group` vers les groupes des 3 autres VMs).
-- [ ] ⚠️ Ne pas attacher le groupe `default` aux VMs (il autorise trop de choses) : on précise nous-mêmes le groupe sur chaque port.
-- [ ] Faire une boucle / fonction plutôt que copier-coller (modularité notée).
+  Puis par exemple pour prod : boucle `for port in 22 80 443` sur `allow_ingress_tcp_port`, et `allow_ingress_icmp "$security_group" 0.0.0.0/0`.
+- [ ] Pour `sg-backup` : SSH et ICMP **par IP source** `192.168.30.10/32`, `.11/32`, `.12/32` (ou `--remote-group` vers les groupes des 3 autres VMs).
+- [ ] ⚠️ Ne pas attacher le groupe `default` aux VMs (il autorise trop de choses) : le groupe est précisé sur chaque port.
+- [ ] Les ports autorisés peuvent aussi aller dans `variables.sh` (ex. `WEB_TCP_PORTS=(22 80 443)`).
 
 ## Étape 8 – cloud-init
 
-Un fichier `user-data` par VM, généré par le script à partir des variables (heredoc Bash ou modèle + `sed`/`envsubst`).
+Fonction : `generate_cloud_init_user_data <role>`, qui écrit un fichier `user-data` par VM à partir des variables (heredoc Bash) dans un dossier temporaire (`mktemp -d`).
 
 - [ ] Ce que chaque `user-data` doit contenir :
-  - `hostname:` = rôle sans `vm-` (`recette`, `preprod`, `prod`, `backup`) ;
+  - `hostname:` = rôle sans `vm-` (`recette`, `preprod`, `prod`, `backup`), en Bash : `"${role#vm-}"` ;
   - `package_update: true` et `package_upgrade: true` (mise à jour au premier démarrage) ;
   - `packages:` = paquets communs + paquets du rôle ;
   - `users:` = `ansible`, `admin`, (`dev` selon la VM), avec leur clé publique.
-- [ ] Exemple pour **vm-recette** :
+- [ ] Exemple de résultat pour **vm-recette** :
   ```yaml
   #cloud-config
   hostname: recette
@@ -236,49 +279,60 @@ Un fichier `user-data` par VM, généré par le script à partir des variables (
       sudo: "ALL=(ALL) NOPASSWD:ALL"
       ssh_authorized_keys: ["ssh-ed25519 AAAA... dev"]
   ```
-- [ ] Différences par VM pour `dev` :
+- [ ] Différences par VM pour `dev` (fonction possible : `build_dev_user_entry <role>`) :
   | VM | `dev` |
   |---|---|
   | recette | présent **avec** `sudo: "ALL=(ALL) NOPASSWD:ALL"` |
   | preprod, prod | présent **sans** ligne `sudo` |
   | backup | **pas d'utilisateur `dev`** |
 - [ ] Paquets : `nginx` + `postgresql` sur recette/preprod/prod, `rsync` sur backup.
-- [ ] Valider un fichier généré : `cloud-init schema --config-file user-data-recette.yaml` (une fois sur une VM ou en local si cloud-init est installé).
+- [ ] Valider un fichier généré sur une VM : `sudo cloud-init schema --system`.
 
 ## Étape 9 – Ports, VMs et IP flottantes
 
-On crée d'abord un **port** avec l'IP fixe et le bon groupe de sécurité, puis la VM sur ce port.
+Fonctions : `create_port_with_fixed_ip`, `create_server`, `attach_floating_ip`, `create_virtual_machine <role>` (qui appelle les trois).
 
-- [ ] Port avec IP fixe (rôle `port-<vm>`) :
+- [ ] Port avec IP fixe et groupe de sécurité :
   ```bash
-  openstack port create "$(resource_name port-vm-recette)" \
-      --network "$(resource_name network)" \
-      --fixed-ip subnet="$(resource_name subnet)",ip-address=192.168.30.10 \
-      --security-group "$(resource_name sg-recette)"
+  create_port_with_fixed_ip() {
+      local role="$1"
+      openstack port create "$(build_resource_name "port-${role}")" \
+          --network "$(build_resource_name network)" \
+          --fixed-ip subnet="$(build_resource_name subnet)",ip-address="${VM_FIXED_IP[$role]}" \
+          --security-group "$(build_resource_name "sg-${role#vm-}")" >/dev/null
+  }
   ```
-- [ ] VM :
+- [ ] VM sur ce port :
   ```bash
-  openstack server create "$(resource_name vm-recette)" \
-      --image "$IMAGE" \
-      --flavor "${VM_FLAVOR[vm-recette]}" \
-      --port "$(resource_name port-vm-recette)" \
-      --user-data "/tmp/user-data-recette.yaml" \
-      --wait
+  create_server() {
+      local role="$1"
+      local user_data_file="$2"
+      openstack server create "$(build_resource_name "$role")" \
+          --image "$IMAGE_NAME" \
+          --flavor "${VM_FLAVOR[$role]}" \
+          --port "$(build_resource_name "port-${role}")" \
+          --user-data "$user_data_file" \
+          --wait >/dev/null
+  }
   ```
-- [ ] IP flottante (**sauf vm-backup**). Une IP flottante n'a pas de nom : on la repère par sa **description** :
+- [ ] IP flottante (**sauf vm-backup**, cf. `VM_HAS_FLOATING_IP`) :
   ```bash
-  fip=$(openstack floating ip create "$EXTERNAL_NETWORK_ID" \
-        --description "$(resource_name fip-vm-recette)" -f value -c floating_ip_address)
-  openstack server add floating ip "$(resource_name vm-recette)" "$fip"
+  attach_floating_ip() {
+      local role="$1"
+      local floating_ip
+      # Floating IPs cannot be named, so they are tracked by their description.
+      floating_ip="$(openstack floating ip create "$EXTERNAL_NETWORK_ID" \
+          --description "$(build_resource_name "fip-${role}")" -f value -c floating_ip_address)"
+      openstack server add floating ip "$(build_resource_name "$role")" "$floating_ip"
+  }
   ```
-- [ ] Afficher à la fin un récapitulatif : nom de chaque VM, IP fixe, IP flottante.
+- [ ] Fonction `print_deployment_summary` : nom de chaque VM, IP fixe, IP flottante.
 
 ## Étape 10 – Script `deploy.sh`
 
-- [ ] Structure :
+- [ ] Structure (le script principal se lit comme une liste d'étapes, sans commentaire) :
   ```bash
   #!/usr/bin/env bash
-  # Déploie toute l'infrastructure d'un client : ./deploy.sh <nomDuClient>
   set -euo pipefail
 
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -287,23 +341,26 @@ On crée d'abord un **port** avec l'IP fixe et le bon groupe de sécurité, puis
   # shellcheck source=lib/functions.sh
   source "${SCRIPT_DIR}/lib/functions.sh"
 
-  check_args "$@"
-  CLIENT="$1"
-  check_openstack
+  check_client_name_argument "$@"
+  CLIENT_NAME="$1"
+  check_openstack_credentials
 
   create_network
+  create_subnet
+  create_router
   create_security_groups
-  for role in "${ROLES[@]}"; do
-      create_vm "$role"
+  for role in "${VM_ROLES[@]}"; do
+      create_virtual_machine "$role"
   done
-  print_summary
+  print_deployment_summary
   ```
-- [ ] Gestion d'erreurs : `set -euo pipefail`, messages clairs, code de retour ≠ 0 en cas d'échec, `trap` éventuel pour signaler l'étape qui a échoué.
-- [ ] Tester : `./deploy.sh test-<prenom>` (utilisez un nom de client différent de votre binôme si vous êtes sur le même projet OpenStack, pour ne pas entrer en collision).
+- [ ] Gestion d'erreurs : `set -euo pipefail`, messages clairs en anglais, code de retour ≠ 0 en cas d'échec, `trap '...' ERR` éventuel pour signaler l'étape qui a échoué.
+- [ ] Tester : `./deploy.sh test-<prenom>` (utilisez un nom de client différent de votre binôme si vous êtes sur le même projet OpenStack).
 
 ## Étape 11 – Script `destroy.sh`
 
 Même paramètre, supprime **tout** dans l'ordre inverse des dépendances, sans erreur si une ressource n'existe déjà plus.
+Fonctions : `delete_floating_ips`, `delete_servers`, `delete_ports`, `delete_router`, `delete_subnet`, `delete_network`, `delete_security_groups`.
 
 - [ ] Ordre de suppression :
   1. IP flottantes (retrouvées par leur description) : `openstack floating ip list --long -f value -c ID -c Description` puis `openstack floating ip delete <id>` ;
@@ -316,23 +373,29 @@ Même paramètre, supprime **tout** dans l'ordre inverse des dépendances, sans 
 
 ## Étape 12 – Vérifications
 
+Toutes les options SSH sont passées en ligne de commande : on ne modifie **pas** `~/.ssh/config` ni l'agent SSH.
+Pour ne pas non plus remplir `~/.ssh/known_hosts` avec les VMs de test, on peut ajouter `-o UserKnownHostsFile=$HOME/tp-cloud-keys/known_hosts` à chaque commande `ssh`.
+
 - [ ] Attendre la fin de cloud-init (quelques minutes), puis :
   ```bash
-  ssh -i ~/.ssh/tp_admin admin@<IP_flottante_recette>
-  hostname                      # -> recette
-  cloud-init status             # -> done
+  ssh -i ~/tp-cloud-keys/admin admin@<IP_flottante_recette>
+  hostname
+  cloud-init status
   dpkg -l nginx postgresql vim git curl htop python3 | grep ^ii
   sudo -n true && echo "sudo OK"
   ```
-- [ ] Droits de `dev` :
+  Attendu : `recette`, `status: done`, tous les paquets listés, `sudo OK`.
+- [ ] Droits de `dev` (avec `-i ~/tp-cloud-keys/dev`) :
   - recette : `sudo -n true` fonctionne ;
   - preprod / prod : connexion OK, `sudo -n true` **échoue** ;
   - backup : connexion **refusée**.
-- [ ] Accès à vm-backup **par rebond** (ne marche pas en direct, pas d'IP flottante) :
+- [ ] Accès à vm-backup **par rebond** (pas d'IP flottante), sans rien changer à la config SSH :
   ```bash
-  ssh -i ~/.ssh/tp_admin -J admin@<IP_flottante_prod> admin@192.168.30.13
+  ssh -i ~/tp-cloud-keys/admin \
+      -o ProxyCommand="ssh -i $HOME/tp-cloud-keys/admin -W %h:%p admin@<IP_flottante_prod>" \
+      admin@192.168.30.13
   ```
-  (ou `~/.ssh/config` avec `ProxyJump`). Avec `-J`, la clé doit aussi être acceptée sur la VM de rebond ; si besoin utiliser `ssh-agent` (`eval "$(ssh-agent)"; ssh-add ~/.ssh/tp_admin`).
+  `ProxyCommand` permet de donner la clé pour la VM de rebond, ce que l'option `-J` ne fait pas.
 - [ ] Règles réseau : `ping` OK vers les 3 IP flottantes, port 5432 ouvert sur recette/preprod mais **fermé** sur prod (`nc -zv <ip> 5432`), et vm-backup joignable en SSH uniquement depuis les 3 VMs.
 - [ ] Nommage : toutes les ressources sont en `<etudiant1>.<etudiant2>.<client>.<role>`.
 - [ ] Lancer `./destroy.sh <client>` puis vérifier que **tout** a disparu.
