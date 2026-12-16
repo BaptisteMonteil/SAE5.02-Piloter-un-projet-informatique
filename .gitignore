@@ -1,0 +1,10 @@
+# Identifiants OpenStack : ne jamais committer
+*openrc*
+*-openrc.sh
+clouds.yaml
+
+# Clés privées SSH
+id_rsa
+id_ed25519
+*.pem
+*.key
