@@ -7,8 +7,8 @@ Légende : ⬜ à faire · 🟨 en cours · ✅ terminé
 
 | # | Tâche (étape de la procédure) | Baptiste | Binôme |
 |---|---|---|---|
-| 1 | Poste Windows 11 + WSL, accès OpenStack et `openrc` (étapes 0-1) | ⬜ | ⬜ |
-| 2 | Fichier de variables `config/variables.sh` (étapes 3-4) | ⬜ | ⬜ |
+| 1 | Poste Windows 11 + WSL, accès OpenStack et `openrc` (étapes 0-1) | ✅ | ✅ |
+| 2 | Fichier de variables `config/variables.sh` (étapes 3-4) | 🟨 | 🟨 |
 | 3 | Fonctions communes `lib/functions.sh` (étape 5) | ⬜ | ⬜ |
 | 4 | Réseau, sous-réseau, routeur vers `iwan` (étape 6) | ⬜ | ⬜ |
 | 5 | Groupes de sécurité, moindre privilège (étape 7) | ⬜ | ⬜ |
