@@ -73,14 +73,14 @@ Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (déjà insta
 
 ## Étape 1 – Accès à l'OpenStack de l'IUT
 
-- [ ] Se connecter à l'interface web OpenStack de l'IUT.
-- [ ] **Identité > Identifiants d'application** > Créer : rôle **`member`**, secret **sans caractères spéciaux**.
-- [ ] Télécharger le fichier **`openrc`** et le copier dans WSL, **hors du dépôt** (par ex. `~/openstack/app-cred-openrc.sh`) :
+- [x] Se connecter à l'interface web OpenStack de l'IUT.
+- [x] **Identité > Identifiants d'application** > Créer : rôle **`member`**, secret **sans caractères spéciaux**.
+- [x] Télécharger le fichier **`openrc`** et le copier dans WSL, **hors du dépôt** (par ex. `~/openstack/app-cred-openrc.sh`) :
   ```bash
   mkdir -p ~/openstack
   cp /mnt/c/Users/<VotreNomWindows>/Downloads/*openrc*.sh ~/openstack/
   ```
-- [ ] Charger les identifiants et tester :
+- [x] Charger les identifiants et tester :
   ```bash
   source ~/openstack/app-cred-*-openrc.sh
   openstack token issue          # doit afficher un jeton
@@ -88,7 +88,7 @@ Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (déjà insta
   openstack flavor list          # vérifier m1.nano et m1.micro
   openstack network show 6f25282c-0ad5-4f3d-bba0-563d09c7f6b8   # réseau iwan
   ```
-- [ ] ⚠️ Ne **jamais** committer ce fichier (il est dans `.gitignore`).
+- [x] ⚠️ Ne **jamais** committer ce fichier (il est dans `.gitignore`).
 
 ## Étape 2 – Récupérer le dépôt GitLab et créer l'arborescence
 
