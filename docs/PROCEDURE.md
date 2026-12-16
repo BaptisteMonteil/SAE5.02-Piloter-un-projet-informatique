@@ -137,15 +137,25 @@ On pousse en **HTTPS avec un jeton** : pas besoin de clé SSH, donc on ne touche
   ```bash
   git switch -c monteil      # ou : git switch -c langard
   ```
-- [ ] Créer l'arborescence et les fichiers de protection :
+- [ ] Créer l'arborescence et les fichiers, **chacun avec son shebang** en 1re ligne (sinon Shellcheck renvoie l'erreur SC2148) :
   ```bash
   mkdir -p config lib
-  touch deploy.sh destroy.sh config/variables.sh lib/functions.sh .gitlab-ci.yml
+  for script in deploy.sh destroy.sh config/variables.sh lib/functions.sh; do
+      printf '#!/usr/bin/env bash\n' > "$script"
+  done
   chmod +x deploy.sh destroy.sh
   printf '%s\n' '*openrc*' 'clouds.yaml' '*.pem' '*.key' 'id_*' > .gitignore
   printf '%s\n' '*.sh text eol=lf' '*.yml text eol=lf' '*.yaml text eol=lf' > .gitattributes
   ```
-- [ ] **Commit n°1** (voir la section [Plan de commits](#plan-de-commits) en bas de page pour la méthode et le texte).
+- [ ] Le fichier `.gitlab-ci.yml` n'est **pas** créé maintenant (un fichier CI vide fait échouer le pipeline) : il arrive à l'étape 13. S'il existe déjà vide, ne pas l'ajouter au commit.
+- [ ] Vérifier puis faire le **commit n°1** :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add .gitignore .gitattributes deploy.sh destroy.sh config lib
+  git commit -m "chore: add project structure and git settings"
+  git push -u origin monteil
+  ```
+  (`langard` à la place de `monteil` pour ton collègue.) Shellcheck ne doit rien afficher.
 
 > On commite **à la fin de chaque étape qui fonctionne**, jamais du code qui casse Shellcheck. Le nombre, le contenu et les messages des commits sont notés, ainsi que la répartition du travail entre nous deux.
 
@@ -196,7 +206,13 @@ Pour ne pas toucher à la config SSH de l'utilisateur, ces clés sont rangées d
   DEV_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... dev"
   ```
   Les noms de variables sont assez explicites pour se passer de commentaires.
-- [ ] **Commit n°2** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°2** :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add config/variables.sh
+  git commit -m "feat(config): add deployment variables"
+  git push
+  ```
 
 ## Étape 5 – Fichier de fonctions `lib/functions.sh`
 
@@ -227,7 +243,20 @@ Fonctions réutilisables, appelées par `deploy.sh` et `destroy.sh`. Noms **en a
 - [ ] **Idempotence** (relancer le script sans erreur) : `resource_exists network "$network_name" || openstack network create "$network_name"`.
 - [ ] Récupérer un ID proprement : `openstack ... -f value -c id`.
 
-- [ ] **Commit n°3 et n°4** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°3** – Quand log/erreurs/vérifications marchent :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add lib/functions.sh
+  git commit -m "feat(lib): add logging and input validation functions"
+  git push
+  ```
+- [ ] **Commit n°4** – Quand le nommage et resource_exists marchent :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add lib/functions.sh
+  git commit -m "feat(lib): add resource naming and existence helpers"
+  git push
+  ```
 
 ## Étape 6 – Réseau, sous-réseau, routeur
 
@@ -260,7 +289,13 @@ Fonctions : `create_network`, `create_subnet`, `create_router`. Rôles pour le n
   ```
 - [ ] Vérifier : `openstack router show <nom-du-routeur>`.
 
-- [ ] **Commit n°5** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°5** :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add lib/functions.sh
+  git commit -m "feat(network): create network, subnet and router"
+  git push
+  ```
 
 ## Étape 7 – Groupes de sécurité (moindre privilège)
 
@@ -294,7 +329,13 @@ Fonctions : `create_security_group`, `allow_ingress_tcp_port`, `allow_ingress_ic
 - [ ] ⚠️ Ne pas attacher le groupe `default` aux VMs (il autorise trop de choses) : le groupe est précisé sur chaque port.
 - [ ] Les ports autorisés peuvent aussi aller dans `variables.sh` (ex. `WEB_TCP_PORTS=(22 80 443)`).
 
-- [ ] **Commit n°6** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°6** :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add lib/functions.sh config/variables.sh
+  git commit -m "feat(security): add least-privilege security groups"
+  git push
+  ```
 
 ## Étape 8 – cloud-init
 
@@ -335,7 +376,20 @@ Fonction : `generate_cloud_init_user_data <role>`, qui écrit un fichier `user-d
 - [ ] Paquets : `nginx` + `postgresql` sur recette/preprod/prod, `rsync` sur backup.
 - [ ] Valider un fichier généré sur une VM : `sudo cloud-init schema --system`.
 
-- [ ] **Commit n°7 et n°8** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°7** – Quand le user-data de base est généré :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add lib/functions.sh
+  git commit -m "feat(cloud-init): generate user-data for each VM"
+  git push
+  ```
+- [ ] **Commit n°8** – Quand les droits de dev sont en place :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add lib/functions.sh
+  git commit -m "feat(cloud-init): set dev user permissions per environment"
+  git push
+  ```
 
 ## Étape 9 – Ports, VMs et IP flottantes
 
@@ -377,7 +431,20 @@ Fonctions : `create_port_with_fixed_ip`, `create_server`, `attach_floating_ip`, 
   ```
 - [ ] Fonction `print_deployment_summary` : nom de chaque VM, IP fixe, IP flottante.
 
-- [ ] **Commit n°9 et n°10** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°9** – Quand les VMs démarrent sur leurs ports :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add lib/functions.sh
+  git commit -m "feat(compute): create ports with fixed IPs and servers"
+  git push
+  ```
+- [ ] **Commit n°10** – Quand les IP flottantes sont attachées :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add lib/functions.sh
+  git commit -m "feat(compute): attach floating IPs except on backup"
+  git push
+  ```
 
 ## Étape 10 – Script `deploy.sh`
 
@@ -408,7 +475,13 @@ Fonctions : `create_port_with_fixed_ip`, `create_server`, `attach_floating_ip`, 
 - [ ] Gestion d'erreurs : `set -euo pipefail`, messages clairs en anglais, code de retour ≠ 0 en cas d'échec, `trap '...' ERR` éventuel pour signaler l'étape qui a échoué.
 - [ ] Tester : `./deploy.sh test-<prenom>` (utilisez un nom de client différent de votre binôme si vous êtes sur le même projet OpenStack).
 
-- [ ] **Commit n°11** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°11** :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add deploy.sh
+  git commit -m "feat: add deploy script"
+  git push
+  ```
 
 ## Étape 11 – Script `destroy.sh`
 
@@ -424,7 +497,13 @@ Fonctions : `delete_floating_ips`, `delete_servers`, `delete_ports`, `delete_rou
   6. groupes de sécurité : `openstack security group delete`.
 - [ ] Vérifier qu'il ne reste rien : `openstack server list`, `openstack network list`, `openstack security group list`, `openstack floating ip list`, `openstack router list`.
 
-- [ ] **Commit n°12** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°12** :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add destroy.sh lib/functions.sh
+  git commit -m "feat: add destroy script"
+  git push
+  ```
 
 ## Étape 12 – Vérifications
 
@@ -455,7 +534,13 @@ Pour ne pas non plus remplir `~/.ssh/known_hosts` avec les VMs de test, on peut 
 - [ ] Nommage : toutes les ressources sont en `<etudiant1>.<etudiant2>.<client>.<role>`.
 - [ ] Lancer `./destroy.sh <client>` puis vérifier que **tout** a disparu.
 
-- [ ] **Commit n°14 (corrections `fix:`)** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°14** – À chaque bug corrigé (remplacer les <...>) :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add <fichiers corrigés>
+  git commit -m "fix(<partie>): <ce qui est corrigé>"
+  git push
+  ```
 
 ## Étape 13 – Pipeline GitLab CI Shellcheck
 
@@ -476,7 +561,13 @@ Pour ne pas non plus remplir `~/.ssh/known_hosts` avec les VMs de test, on peut 
   ```
 - [ ] Après un push sur GitLab : **Build > Pipelines**, le job doit être vert.
 
-- [ ] **Commit n°13** (voir [Plan de commits](#plan-de-commits)).
+- [ ] **Commit n°13** :
+  ```bash
+  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+  git add .gitlab-ci.yml
+  git commit -m "ci: add shellcheck pipeline"
+  git push
+  ```
 
 ## Étape 14 – README final et rendu (avant le 20/12/2026)
 
