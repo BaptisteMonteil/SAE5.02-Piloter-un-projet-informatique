@@ -529,5 +529,122 @@ git push -u origin <votre-branche>
 | 15 | Étape 14 | `README.md` | `docs: write README with goal, prerequisites and usage` | `Describe the project goal, required tools and credentials, how to run deploy and destroy, and how to reach the backup VM through a jump host.` |
 | 16 | Étape 14 | `README.md` | `docs: add generative AI usage section` | `Explain which AI tools were used, for what, and how their output was checked.` |
 
+### Commandes prêtes à copier (titre seul)
+
+Remplacer `monteil` par `langard` pour ton collègue. Le `-u origin <branche>` n'est utile qu'au premier push ; ensuite `git push` suffit.
+Si un fichier n'a pas changé (ex. `config/variables.sh` au commit n°6), Git l'ignore simplement.
+
+**Commit n°1** – Fin étape 2
+```bash
+git add .gitignore .gitattributes deploy.sh destroy.sh config lib
+git commit -m "chore: add project structure and git settings"
+git push -u origin monteil
+```
+
+**Commit n°2** – Fin étape 4
+```bash
+git add config/variables.sh
+git commit -m "feat(config): add deployment variables"
+git push
+```
+
+**Commit n°3** – Étape 5 (log, erreurs, vérifs)
+```bash
+git add lib/functions.sh
+git commit -m "feat(lib): add logging and input validation functions"
+git push
+```
+
+**Commit n°4** – Fin étape 5
+```bash
+git add lib/functions.sh
+git commit -m "feat(lib): add resource naming and existence helpers"
+git push
+```
+
+**Commit n°5** – Fin étape 6
+```bash
+git add lib/functions.sh
+git commit -m "feat(network): create network, subnet and router"
+git push
+```
+
+**Commit n°6** – Fin étape 7
+```bash
+git add lib/functions.sh config/variables.sh
+git commit -m "feat(security): add least-privilege security groups"
+git push
+```
+
+**Commit n°7** – Étape 8 (base)
+```bash
+git add lib/functions.sh
+git commit -m "feat(cloud-init): generate user-data for each VM"
+git push
+```
+
+**Commit n°8** – Fin étape 8
+```bash
+git add lib/functions.sh
+git commit -m "feat(cloud-init): set dev user permissions per environment"
+git push
+```
+
+**Commit n°9** – Étape 9 (ports + VMs)
+```bash
+git add lib/functions.sh
+git commit -m "feat(compute): create ports with fixed IPs and servers"
+git push
+```
+
+**Commit n°10** – Fin étape 9
+```bash
+git add lib/functions.sh
+git commit -m "feat(compute): attach floating IPs except on backup"
+git push
+```
+
+**Commit n°11** – Fin étape 10
+```bash
+git add deploy.sh
+git commit -m "feat: add deploy script"
+git push
+```
+
+**Commit n°12** – Fin étape 11
+```bash
+git add destroy.sh lib/functions.sh
+git commit -m "feat: add destroy script"
+git push
+```
+
+**Commit n°13** – Fin étape 13
+```bash
+git add .gitlab-ci.yml
+git commit -m "ci: add shellcheck pipeline"
+git push
+```
+
+**Commit n°14** – Étape 12, à chaque bug
+```bash
+git add <fichiers corrigés>
+git commit -m "fix(<partie>): <ce qui est corrigé>"
+git push
+```
+
+**Commit n°15** – Étape 14
+```bash
+git add README.md
+git commit -m "docs: write README with goal, prerequisites and usage"
+git push
+```
+
+**Commit n°16** – Étape 14
+```bash
+git add README.md
+git commit -m "docs: add generative AI usage section"
+git push
+```
+
 Le commit n°13 (CI) peut être fait plus tôt, juste après le n°1, pour profiter de Shellcheck à chaque push.
 Il n'y a pas d'obligation de suivre ces numéros à la lettre : l'important est un commit par étape fonctionnelle, avec un message clair.
