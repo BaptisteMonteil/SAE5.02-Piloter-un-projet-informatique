@@ -1,0 +1,9 @@
+stages:
+  - lint
+
+shellcheck:
+  stage: lint
+  image: koalaman/shellcheck-alpine:stable
+  script:
+    - shellcheck --version
+    - shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
