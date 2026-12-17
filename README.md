@@ -6,6 +6,7 @@ Espace de travail commun du binôme pour le TP d'évaluation Cloud/DevOps. **Cha
 - **Dépôt du rendu (code)** : <https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops> (privé)
 - **Source officielle** : <https://gitlab.com/jlegrand.courses/tp_butrt3_eval>
 - **👉 Procédure détaillée étape par étape** : [docs/PROCEDURE.md](docs/PROCEDURE.md)
+- **👉 Reprise depuis l'état actuel (17/12)** : [docs/REPRISE.md](docs/REPRISE.md)
 - **Suivi des tâches** : [docs/TACHES.md](docs/TACHES.md) et les [issues GitHub](../../issues)
 - **Règles de travail à deux** : [CONTRIBUTING.md](CONTRIBUTING.md)
 
