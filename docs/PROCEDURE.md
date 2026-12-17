@@ -1,743 +1,1143 @@
-# Procédure détaillée, étape par étape
+# Procédure complète, étape par étape
 
-Chacun de nous deux réalise **toute** l'infrastructure de son côté, en suivant cette procédure du début à la fin.
-Cochez les cases au fur et à mesure (dans votre copie locale ou dans les issues).
+Cette procédure explique **tout** le TP, dans l'ordre, avec **toutes les commandes** à taper, y compris les commits.
+Chacun de nous deux la suit du début à la fin sur sa propre branche (`monteil` ou `langard`).
 
-> Les commandes sont des **exemples pour comprendre et tester à la main**. Le script final doit les enchaîner automatiquement, sans aucune question à l'utilisateur, en lisant toutes les valeurs dans `config/variables.sh`.
-> À l'oral, il faut savoir expliquer chaque ligne : prenez le temps de tester chaque commande à la main avant de l'automatiser.
+**Comment l'utiliser**
+- Les blocs `bash` se copient-collent **tels quels** dans le terminal WSL, dans l'ordre (clic droit ou `Ctrl+Shift+V` pour coller).
+- Les blocs qui commencent par `cat > fichier <<'EOF'` **créent** un fichier ; ceux en `cat >> fichier <<'EOF'` **ajoutent** à la fin d'un fichier. Les deux s'arrêtent à la ligne `EOF`.
+- Avant chaque commit, on lance Shellcheck : **il ne doit rien afficher**.
+- Pour ton collègue : remplacer `monteil` par `langard` dans les commandes `git push`.
+- À l'oral, il faut savoir expliquer chaque ligne : lis les explications et relis le code avant de committer.
 
-## Règles de code demandées par le formateur
+**Règles de code demandées par le formateur**
+- Scripts **entièrement en anglais** (fichiers, variables, fonctions, messages).
+- **Fonctions au nom explicite** : `create_router`, `attach_floating_ip`, `delete_security_groups`…
+- **Pas de commentaire inutile** qui répète le code. Le seul commentaire gardé explique un *pourquoi* (étape 9).
+- **On ne touche pas à la configuration SSH de l'utilisateur** : ni `~/.ssh/config`, ni les clés de `~/.ssh`, ni l'agent SSH. Les clés du TP sont dans `~/tp-cloud-keys/` et les options sont passées à `ssh` en ligne de commande.
 
-- **Scripts entièrement en anglais** : noms de fichiers, variables, fonctions, messages affichés et commentaires.
-- **Fonctions au nom explicite**, qui disent ce qu'elles font : `create_security_group`, `attach_floating_ip`, `delete_router`… (pas de `f1`, `do_stuff`, `creer_reseau`).
-- **Pas de commentaire inutile** qui répète le nom de la fonction ou la ligne de code :
-  ```bash
-  # ❌ À éviter
-  create_network() {   # Create the network
-      ...
-  }
+**Deux dépôts**
 
-  # ✅ Le nom suffit : pas de commentaire
-  create_network() {
-      ...
-  }
+| Dépôt | Usage |
+|---|---|
+| GitLab [`BaptisteMonteil/monteil-langard_tp-devops`](https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops) (privé : nous deux + le formateur) | **Le rendu** : tout le code. |
+| GitHub `sae5.02-piloter-un-projet-informatique` | Nos notes : sujet, cette procédure, suivi. Aucun code. |
 
-  # ✅ Commentaire utile : il explique un POURQUOI qui ne se lit pas dans le code
-  # Floating IPs cannot be named, so they are tracked by their description.
-  ```
-- **Ne pas toucher à la configuration SSH de l'utilisateur** : les scripts et la procédure ne modifient ni `~/.ssh/config`, ni les clés de `~/.ssh`, ni l'agent SSH. Les options nécessaires sont passées directement sur la ligne de commande `ssh`.
+> **Baptiste, tu en es au commit n°5.** Les étapes 0 à 5 sont déjà faites. Comme cette version réécrit `lib/functions.sh`, fais le [rattrapage de l'étape 5](#55-rattrapage-si-tes-commits-3-et-4-sont-déjà-faits) avant de passer à l'étape 6.
 
 ## Sommaire
 
-0. [Préparer son poste Windows 11 (WSL)](#étape-0--préparer-son-poste-windows-11-wsl)
-1. [Accès à l'OpenStack de l'IUT](#étape-1--accès-à-lopenstack-de-liut)
-2. [Récupérer le dépôt GitLab et créer l'arborescence](#étape-2--récupérer-le-dépôt-gitlab-et-créer-larborescence)
-3. [Clés SSH (à la main, pas par script)](#étape-3--clés-ssh-à-la-main-pas-par-script)
-4. [Fichier de variables](#étape-4--fichier-de-variables-configvariablessh)
-5. [Fichier de fonctions](#étape-5--fichier-de-fonctions-libfunctionssh)
-6. [Réseau, sous-réseau, routeur](#étape-6--réseau-sous-réseau-routeur)
-7. [Groupes de sécurité](#étape-7--groupes-de-sécurité-moindre-privilège)
-8. [cloud-init](#étape-8--cloud-init)
-9. [Ports, VMs et IP flottantes](#étape-9--ports-vms-et-ip-flottantes)
-10. [Script deploy.sh](#étape-10--script-deploysh)
-11. [Script destroy.sh](#étape-11--script-destroysh)
-12. [Vérifications](#étape-12--vérifications)
-13. [Pipeline GitLab CI Shellcheck](#étape-13--pipeline-gitlab-ci-shellcheck)
-14. [README final et rendu](#étape-14--readme-final-et-rendu-avant-le-20122026)
-15. [Plan de commits](#plan-de-commits) : quand commiter et avec quel message (en anglais)
+0. [Ouvrir WSL et installer les outils](#étape-0--ouvrir-wsl-et-installer-les-outils)
+1. [Accès à OpenStack](#étape-1--accès-à-openstack)
+2. [Jeton GitLab, clonage et arborescence](#étape-2--jeton-gitlab-clonage-et-arborescence) — commit 1
+3. [Clés SSH du TP](#étape-3--clés-ssh-du-tp)
+4. [Fichier de variables](#étape-4--fichier-de-variables) — commit 2
+5. [Fonctions de base](#étape-5--fonctions-de-base) — commits 3 et 4
+6. [Réseau, sous-réseau, routeur](#étape-6--réseau-sous-réseau-routeur) — commit 5
+7. [Groupes de sécurité](#étape-7--groupes-de-sécurité) — commit 6
+8. [cloud-init](#étape-8--cloud-init) — commits 7 et 8
+9. [Ports, VMs et IP flottantes](#étape-9--ports-vms-et-ip-flottantes) — commits 9 et 10
+10. [Script deploy.sh et premier déploiement](#étape-10--script-deploysh-et-premier-déploiement) — commit 11
+11. [Vérifications](#étape-11--vérifications) — commits 14 si correction
+12. [Script destroy.sh](#étape-12--script-destroysh) — commit 12
+13. [Pipeline GitLab CI](#étape-13--pipeline-gitlab-ci) — commit 13
+14. [README et rendu](#étape-14--readme-et-rendu-avant-le-20122026) — commits 15 et 16
+15. [Récapitulatif des commits](#récapitulatif-des-commits)
 
 ---
 
-## Étape 0 – Préparer son poste Windows 11 (WSL)
+## Étape 0 – Ouvrir WSL et installer les outils
 
-Les scripts sont en Bash : sous Windows, on travaille dans **WSL** (déjà installé sur nos machines).
+**Pourquoi :** les scripts sont en Bash, on travaille donc dans WSL (Linux dans Windows), déjà installé sur nos machines.
 
-- [x] Ouvrir WSL : touche Windows, taper `wsl` puis Entrée. Ou depuis PowerShell / le Terminal Windows :
-  ```powershell
-  wsl ~
-  ```
-  (`wsl -l -v` liste les distributions installées, `wsl -d <NomDistribution> ~` en ouvre une précise.)
-- [x] Dans le terminal WSL, installer les outils (le client OpenStack **depuis apt**, comme demandé) :
-  ```bash
-  sudo apt update && sudo apt install -y python3-openstackclient shellcheck git openssh-client
-  openstack --version
-  ```
-- [x] Configurer Git **avec son propre nom** (l'historique est noté) :
-  ```bash
-  git config --global user.name "Prénom Nom"
-  git config --global user.email "adresse@exemple.fr"
-  git config --global core.autocrlf input   # évite les fins de ligne Windows (\r) qui cassent Bash
-  ```
-- [x] Travailler **dans le système de fichiers Linux** (`~/`), pas dans `/mnt/c/...` (plus lent et problèmes de droits/fins de ligne).
-- [x] Optionnel : VS Code + extension « WSL » (lancer `code .` depuis le terminal WSL) et extension « ShellCheck ».
-
-## Étape 1 – Accès à l'OpenStack de l'IUT
-
-- [x] Se connecter à l'interface web OpenStack de l'IUT.
-- [x] **Identité > Identifiants d'application** > Créer : rôle **`member`**, secret **sans caractères spéciaux**.
-- [x] Télécharger le fichier **`openrc`** et le copier dans WSL, **hors du dépôt** (par ex. `~/openstack/app-cred-openrc.sh`) :
-  ```bash
-  mkdir -p ~/openstack
-  cp /mnt/c/Users/<VotreNomWindows>/Downloads/*openrc*.sh ~/openstack/
-  ```
-- [x] Charger les identifiants et tester :
-  ```bash
-  source ~/openstack/app-cred-*-openrc.sh
-  openstack token issue          # doit afficher un jeton
-  openstack image list | grep debian-13
-  openstack flavor list          # vérifier m1.nano et m1.micro
-  openstack network show 6f25282c-0ad5-4f3d-bba0-563d09c7f6b8   # réseau iwan
-  ```
-- [x] ⚠️ Ne **jamais** committer ce fichier (il est dans `.gitignore`).
-
-## Étape 2 – Récupérer le dépôt GitLab et créer l'arborescence
-
-Deux dépôts, deux usages :
-
-| Dépôt | Usage | Accès |
-|---|---|---|
-| **GitLab** [`BaptisteMonteil/monteil-langard_tp-devops`](https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops) | **Le rendu** : tout le code (scripts, variables, CI, README). C'est **le seul** où l'on commite le code. | privé : nous deux + le formateur |
-| GitHub `sae5.02-piloter-un-projet-informatique` | Nos notes : sujet, procédure, suivi des tâches. **Aucun code ici.** | nous deux |
-
-### 2.1 Créer son jeton d'accès GitLab (chacun le sien)
-
-On pousse en **HTTPS avec un jeton** : pas besoin de clé SSH, donc on ne touche pas à la config SSH. Le jeton remplace le mot de passe GitLab dans Git.
-
-- [x] Sur gitlab.com : avatar en haut à gauche > **Edit profile** > menu de gauche **Access > Personal access tokens** (ou directement <https://gitlab.com/-/user_settings/personal_access_tokens>).
-- [x] Dans le cadre « Personal access tokens », cliquer sur la flèche de **Generate token** et choisir **Legacy token** (le plus simple ; « Fine-grained token » est en bêta).
-- [x] Remplir le formulaire :
-  | Champ | Valeur |
-  |---|---|
-  | Token name | `tp-devops-wsl` |
-  | Description | `Git push from WSL for the TP DevOps` (facultatif) |
-  | Expiration date | `2026-12-31` (après le rendu du 20/12) |
-  | Scopes | cocher **`read_repository`** et **`write_repository`**, rien d'autre |
-- [x] Cliquer sur **Generate token** (ou **Create token**) en bas, puis **copier le jeton** (`glpat-...`) tout de suite : GitLab ne l'affiche **qu'une seule fois**. Le garder dans un gestionnaire de mots de passe, jamais dans le dépôt.
-- [x] Si le jeton est perdu : le révoquer sur la même page et en générer un nouveau.
-
-### 2.2 Cloner le dépôt GitLab
-
-- [x] Dans WSL, configurer Git pour mémoriser le jeton (sinon il est redemandé à chaque `push`) :
-  ```bash
-  git config --global credential.helper store
-  ```
-  Il est alors enregistré en clair dans `~/.git-credentials` (hors du dépôt).
-- [x] Cloner (le dépôt contient seulement un `README.md` pour l'instant) :
-  ```bash
-  cd ~
-  git clone https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops.git
-  cd monteil-langard_tp-devops
-  ```
-  À la demande : **Username** = votre nom d'utilisateur GitLab, **Password** = le jeton `glpat-...` (rien ne s'affiche quand on le colle, c'est normal ; clic droit pour coller dans le terminal).
-- [x] Vérifier : `git remote -v` doit afficher l'URL gitlab.com, et `git log --oneline` le commit du README.
-
-### 2.3 Branche et arborescence
-
-- [ ] **Organisation des branches** : chacun réalise toute son infra, donc chacun travaille sur **sa propre branche**, et on fusionne dans `main` par **merge request** (l'autre relit avant de fusionner) :
-  ```bash
-  git switch -c monteil      # ou : git switch -c langard
-  ```
-- [ ] Créer l'arborescence et les fichiers, **chacun avec son shebang** en 1re ligne (sinon Shellcheck renvoie l'erreur SC2148) :
-  ```bash
-  mkdir -p config lib
-  for script in deploy.sh destroy.sh config/variables.sh lib/functions.sh; do
-      printf '#!/usr/bin/env bash\n' > "$script"
-  done
-  chmod +x deploy.sh destroy.sh
-  printf '%s\n' '*openrc*' 'clouds.yaml' '*.pem' '*.key' 'id_*' > .gitignore
-  printf '%s\n' '*.sh text eol=lf' '*.yml text eol=lf' '*.yaml text eol=lf' > .gitattributes
-  ```
-- [ ] Le fichier `.gitlab-ci.yml` n'est **pas** créé maintenant (un fichier CI vide fait échouer le pipeline) : il arrive à l'étape 13. S'il existe déjà vide, ne pas l'ajouter au commit.
-- [ ] Vérifier puis faire le **commit n°1** :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add .gitignore .gitattributes deploy.sh destroy.sh config lib
-  git commit -m "chore: add project structure and git settings"
-  git push -u origin monteil
-  ```
-  (`langard` à la place de `monteil` pour ton collègue.) Shellcheck ne doit rien afficher.
-
-> On commite **à la fin de chaque étape qui fonctionne**, jamais du code qui casse Shellcheck. Le nombre, le contenu et les messages des commits sont notés, ainsi que la répartition du travail entre nous deux.
-
-## Étape 3 – Clés SSH (à la main, pas par script)
-
-Le sujet interdit la génération automatique de clés par les scripts : on les génère **une fois à la main**, et on colle les **clés publiques** dans le fichier de variables.
-Pour ne pas toucher à la config SSH de l'utilisateur, ces clés sont rangées dans un **dossier dédié au TP**, hors de `~/.ssh` et hors du dépôt.
-
-- [ ] Générer une clé par utilisateur :
-  ```bash
-  mkdir -p ~/tp-cloud-keys && chmod 700 ~/tp-cloud-keys
-  ssh-keygen -t ed25519 -f ~/tp-cloud-keys/ansible -C "ansible"
-  ssh-keygen -t ed25519 -f ~/tp-cloud-keys/admin   -C "admin"
-  ssh-keygen -t ed25519 -f ~/tp-cloud-keys/dev     -C "dev"
-  cat ~/tp-cloud-keys/*.pub
-  ```
-  Ce sont les lignes affichées par `cat` qui vont dans `variables.sh`.
-- [ ] Ne jamais mettre les clés **privées** (fichiers sans `.pub`) dans le dépôt.
-
-## Étape 4 – Fichier de variables `config/variables.sh`
-
-**Toutes** les valeurs vont ici, aucune valeur en dur dans les autres scripts.
-
-- [ ] Exemple de contenu :
-  ```bash
-  #!/usr/bin/env bash
-  # shellcheck disable=SC2034
-
-  STUDENT1_NAME="monteil"
-  STUDENT2_NAME="langard"
-
-  IMAGE_NAME="debian-13-generic-cloud-v2026.02"
-  EXTERNAL_NETWORK_ID="6f25282c-0ad5-4f3d-bba0-563d09c7f6b8"
-  DNS_SERVER="10.26.255.253"
-  SUBNET_CIDR="192.168.30.0/24"
-
-  VM_ROLES=("vm-recette" "vm-preprod" "vm-prod" "vm-backup")
-  declare -A VM_FIXED_IP=(       [vm-recette]="192.168.30.10" [vm-preprod]="192.168.30.11" [vm-prod]="192.168.30.12" [vm-backup]="192.168.30.13" )
-  declare -A VM_FLAVOR=(         [vm-recette]="m1.nano"       [vm-preprod]="m1.micro"      [vm-prod]="m1.micro"      [vm-backup]="m1.nano" )
-  declare -A VM_HAS_FLOATING_IP=( [vm-recette]="true" [vm-preprod]="true" [vm-prod]="true" [vm-backup]="false" )
-
-  COMMON_PACKAGES=("vim" "git" "curl" "htop" "python3")
-  WEB_SERVER_PACKAGES=("nginx" "postgresql")
-  BACKUP_SERVER_PACKAGES=("rsync")
-
-  ANSIBLE_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... ansible"
-  ADMIN_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... admin"
-  DEV_SSH_PUBLIC_KEY="ssh-ed25519 AAAA... dev"
-  ```
-  Les noms de variables sont assez explicites pour se passer de commentaires.
-
-  La ligne `# shellcheck disable=SC2034` (juste sous le shebang) est **obligatoire** : sans elle, Shellcheck signale chaque variable comme « inutilisée » (SC2034), car elles ne servent que dans les scripts qui chargent ce fichier avec `source`. Le pipeline CI échouerait.
-- [ ] **Commit n°2** :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add config/variables.sh
-  git commit -m "feat(config): add deployment variables"
-  git push
-  ```
-
-## Étape 5 – Fichier de fonctions `lib/functions.sh`
-
-Fonctions réutilisables, appelées par `deploy.sh` et `destroy.sh`. Noms **en anglais**, verbe + objet, qui disent exactement ce que fait la fonction.
-
-- [ ] Fonctions de base à écrire :
-  | Fonction | Rôle |
-  |---|---|
-  | `log_info` / `log_error` | affichage horodaté (erreurs sur `stderr`) |
-  | `exit_with_error` | affiche une erreur et quitte avec un code ≠ 0 |
-  | `check_client_name_argument` | vérifie qu'il y a **exactement un paramètre** valide (ex. `^[a-z0-9-]+$`) |
-  | `check_openstack_credentials` | vérifie que `openstack token issue` fonctionne (openrc chargé) |
-  | `build_resource_name <role>` | renvoie `<etudiant1>.<etudiant2>.<client>.<role>` |
-  | `resource_exists <type> <name>` | teste si une ressource existe déjà |
-- [ ] Exemple :
-  ```bash
-  build_resource_name() {
-      local role="$1"
-      echo "${STUDENT1_NAME}.${STUDENT2_NAME}.${CLIENT_NAME}.${role}"
-  }
-
-  resource_exists() {
-      local resource_type="$1"
-      local resource_name="$2"
-      openstack "$resource_type" show "$resource_name" >/dev/null 2>&1
-  }
-  ```
-- [ ] **Idempotence** (relancer le script sans erreur) : `resource_exists network "$network_name" || openstack network create "$network_name"`.
-- [ ] Récupérer un ID proprement : `openstack ... -f value -c id`.
-
-- [ ] **Commit n°3** – Quand log/erreurs/vérifications marchent :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add lib/functions.sh
-  git commit -m "feat(lib): add logging and input validation functions"
-  git push
-  ```
-- [ ] **Commit n°4** – Quand le nommage et resource_exists marchent :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add lib/functions.sh
-  git commit -m "feat(lib): add resource naming and existence helpers"
-  git push
-  ```
-
-## Étape 6 – Réseau, sous-réseau, routeur
-
-Fonctions : `create_network`, `create_subnet`, `create_router`. Rôles pour le nommage : `network`, `subnet`, `router`.
-
-- [ ] Exemple :
-  ```bash
-  create_network() {
-      local network_name
-      network_name="$(build_resource_name network)"
-      resource_exists network "$network_name" && return 0
-      log_info "Creating network ${network_name}"
-      openstack network create "$network_name" >/dev/null
-  }
-
-  create_subnet() {
-      openstack subnet create "$(build_resource_name subnet)" \
-          --network "$(build_resource_name network)" \
-          --subnet-range "$SUBNET_CIDR" \
-          --dns-nameserver "$DNS_SERVER" >/dev/null
-  }
-
-  create_router() {
-      local router_name
-      router_name="$(build_resource_name router)"
-      openstack router create "$router_name" >/dev/null
-      openstack router set "$router_name" --external-gateway "$EXTERNAL_NETWORK_ID"
-      openstack router add subnet "$router_name" "$(build_resource_name subnet)"
-  }
-  ```
-- [ ] Vérifier : `openstack router show <nom-du-routeur>`.
-
-- [ ] **Commit n°5** :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add lib/functions.sh
-  git commit -m "feat(network): create network, subnet and router"
-  git push
-  ```
-
-## Étape 7 – Groupes de sécurité (moindre privilège)
-
-Fonctions : `create_security_group`, `allow_ingress_tcp_port`, `allow_ingress_icmp`, et `create_security_groups` qui crée les 4 groupes. Un groupe par VM. Les règles **sortantes** sont créées automatiquement ; on ajoute seulement les règles **entrantes**.
-
-| Groupe (rôle) | Règles entrantes |
-|---|---|
-| `sg-recette` et `sg-preprod` | TCP 22, 80, 443, 5432 + ICMP depuis `0.0.0.0/0` |
-| `sg-prod` | TCP 22, 80, 443 + ICMP depuis `0.0.0.0/0` (**pas** 5432) |
-| `sg-backup` | TCP 22 + ICMP **uniquement** depuis 192.168.30.10, .11 et .12 |
-
-- [ ] Exemple :
-  ```bash
-  allow_ingress_tcp_port() {
-      local security_group="$1"
-      local port="$2"
-      local source_cidr="$3"
-      openstack security group rule create "$security_group" \
-          --ingress --protocol tcp --dst-port "$port" --remote-ip "$source_cidr" >/dev/null
-  }
-
-  allow_ingress_icmp() {
-      local security_group="$1"
-      local source_cidr="$2"
-      openstack security group rule create "$security_group" \
-          --ingress --protocol icmp --remote-ip "$source_cidr" >/dev/null
-  }
-  ```
-  Puis par exemple pour prod : boucle `for port in 22 80 443` sur `allow_ingress_tcp_port`, et `allow_ingress_icmp "$security_group" 0.0.0.0/0`.
-- [ ] Pour `sg-backup` : SSH et ICMP **par IP source** `192.168.30.10/32`, `.11/32`, `.12/32` (ou `--remote-group` vers les groupes des 3 autres VMs).
-- [ ] ⚠️ Ne pas attacher le groupe `default` aux VMs (il autorise trop de choses) : le groupe est précisé sur chaque port.
-- [ ] Les ports autorisés peuvent aussi aller dans `variables.sh` (ex. `WEB_TCP_PORTS=(22 80 443)`).
-
-- [ ] **Commit n°6** :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add lib/functions.sh config/variables.sh
-  git commit -m "feat(security): add least-privilege security groups"
-  git push
-  ```
-
-## Étape 8 – cloud-init
-
-Fonction : `generate_cloud_init_user_data <role>`, qui écrit un fichier `user-data` par VM à partir des variables (heredoc Bash) dans un dossier temporaire (`mktemp -d`).
-
-- [ ] Ce que chaque `user-data` doit contenir :
-  - `hostname:` = rôle sans `vm-` (`recette`, `preprod`, `prod`, `backup`), en Bash : `"${role#vm-}"` ;
-  - `package_update: true` et `package_upgrade: true` (mise à jour au premier démarrage) ;
-  - `packages:` = paquets communs + paquets du rôle ;
-  - `users:` = `ansible`, `admin`, (`dev` selon la VM), avec leur clé publique.
-- [ ] Exemple de résultat pour **vm-recette** :
-  ```yaml
-  #cloud-config
-  hostname: recette
-  package_update: true
-  package_upgrade: true
-  packages: [vim, git, curl, htop, python3, nginx, postgresql]
-  users:
-    - name: ansible
-      shell: /bin/bash
-      sudo: "ALL=(ALL) NOPASSWD:ALL"
-      ssh_authorized_keys: ["ssh-ed25519 AAAA... ansible"]
-    - name: admin
-      shell: /bin/bash
-      sudo: "ALL=(ALL) NOPASSWD:ALL"
-      ssh_authorized_keys: ["ssh-ed25519 AAAA... admin"]
-    - name: dev
-      shell: /bin/bash
-      sudo: "ALL=(ALL) NOPASSWD:ALL"
-      ssh_authorized_keys: ["ssh-ed25519 AAAA... dev"]
-  ```
-- [ ] Différences par VM pour `dev` (fonction possible : `build_dev_user_entry <role>`) :
-  | VM | `dev` |
-  |---|---|
-  | recette | présent **avec** `sudo: "ALL=(ALL) NOPASSWD:ALL"` |
-  | preprod, prod | présent **sans** ligne `sudo` |
-  | backup | **pas d'utilisateur `dev`** |
-- [ ] Paquets : `nginx` + `postgresql` sur recette/preprod/prod, `rsync` sur backup.
-- [ ] Valider un fichier généré sur une VM : `sudo cloud-init schema --system`.
-
-- [ ] **Commit n°7** – Quand le user-data de base est généré :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add lib/functions.sh
-  git commit -m "feat(cloud-init): generate user-data for each VM"
-  git push
-  ```
-- [ ] **Commit n°8** – Quand les droits de dev sont en place :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add lib/functions.sh
-  git commit -m "feat(cloud-init): set dev user permissions per environment"
-  git push
-  ```
-
-## Étape 9 – Ports, VMs et IP flottantes
-
-Fonctions : `create_port_with_fixed_ip`, `create_server`, `attach_floating_ip`, `create_virtual_machine <role>` (qui appelle les trois).
-
-- [ ] Port avec IP fixe et groupe de sécurité :
-  ```bash
-  create_port_with_fixed_ip() {
-      local role="$1"
-      openstack port create "$(build_resource_name "port-${role}")" \
-          --network "$(build_resource_name network)" \
-          --fixed-ip subnet="$(build_resource_name subnet)",ip-address="${VM_FIXED_IP[$role]}" \
-          --security-group "$(build_resource_name "sg-${role#vm-}")" >/dev/null
-  }
-  ```
-- [ ] VM sur ce port :
-  ```bash
-  create_server() {
-      local role="$1"
-      local user_data_file="$2"
-      openstack server create "$(build_resource_name "$role")" \
-          --image "$IMAGE_NAME" \
-          --flavor "${VM_FLAVOR[$role]}" \
-          --port "$(build_resource_name "port-${role}")" \
-          --user-data "$user_data_file" \
-          --wait >/dev/null
-  }
-  ```
-- [ ] IP flottante (**sauf vm-backup**, cf. `VM_HAS_FLOATING_IP`) :
-  ```bash
-  attach_floating_ip() {
-      local role="$1"
-      local floating_ip
-      # Floating IPs cannot be named, so they are tracked by their description.
-      floating_ip="$(openstack floating ip create "$EXTERNAL_NETWORK_ID" \
-          --description "$(build_resource_name "fip-${role}")" -f value -c floating_ip_address)"
-      openstack server add floating ip "$(build_resource_name "$role")" "$floating_ip"
-  }
-  ```
-- [ ] Fonction `print_deployment_summary` : nom de chaque VM, IP fixe, IP flottante.
-
-- [ ] **Commit n°9** – Quand les VMs démarrent sur leurs ports :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add lib/functions.sh
-  git commit -m "feat(compute): create ports with fixed IPs and servers"
-  git push
-  ```
-- [ ] **Commit n°10** – Quand les IP flottantes sont attachées :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add lib/functions.sh
-  git commit -m "feat(compute): attach floating IPs except on backup"
-  git push
-  ```
-
-## Étape 10 – Script `deploy.sh`
-
-- [ ] Structure (le script principal se lit comme une liste d'étapes, sans commentaire) :
-  ```bash
-  #!/usr/bin/env bash
-  set -euo pipefail
-
-  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  # shellcheck source=config/variables.sh
-  source "${SCRIPT_DIR}/config/variables.sh"
-  # shellcheck source=lib/functions.sh
-  source "${SCRIPT_DIR}/lib/functions.sh"
-
-  check_client_name_argument "$@"
-  CLIENT_NAME="$1"
-  check_openstack_credentials
-
-  create_network
-  create_subnet
-  create_router
-  create_security_groups
-  for role in "${VM_ROLES[@]}"; do
-      create_virtual_machine "$role"
-  done
-  print_deployment_summary
-  ```
-- [ ] Gestion d'erreurs : `set -euo pipefail`, messages clairs en anglais, code de retour ≠ 0 en cas d'échec, `trap '...' ERR` éventuel pour signaler l'étape qui a échoué.
-- [ ] Tester : `./deploy.sh test-<prenom>` (utilisez un nom de client différent de votre binôme si vous êtes sur le même projet OpenStack).
-
-- [ ] **Commit n°11** :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add deploy.sh
-  git commit -m "feat: add deploy script"
-  git push
-  ```
-
-## Étape 11 – Script `destroy.sh`
-
-Même paramètre, supprime **tout** dans l'ordre inverse des dépendances, sans erreur si une ressource n'existe déjà plus.
-Fonctions : `delete_floating_ips`, `delete_servers`, `delete_ports`, `delete_router`, `delete_subnet`, `delete_network`, `delete_security_groups`.
-
-- [ ] Ordre de suppression :
-  1. IP flottantes (retrouvées par leur description) : `openstack floating ip list --long -f value -c ID -c Description` puis `openstack floating ip delete <id>` ;
-  2. VMs : `openstack server delete --wait <nom>` ;
-  3. ports : `openstack port delete <nom>` ;
-  4. routeur : `openstack router remove subnet <routeur> <subnet>`, `openstack router unset --external-gateway <routeur>`, `openstack router delete <routeur>` ;
-  5. sous-réseau puis réseau : `openstack subnet delete`, `openstack network delete` ;
-  6. groupes de sécurité : `openstack security group delete`.
-- [ ] Vérifier qu'il ne reste rien : `openstack server list`, `openstack network list`, `openstack security group list`, `openstack floating ip list`, `openstack router list`.
-
-- [ ] **Commit n°12** :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add destroy.sh lib/functions.sh
-  git commit -m "feat: add destroy script"
-  git push
-  ```
-
-## Étape 12 – Vérifications
-
-Toutes les options SSH sont passées en ligne de commande : on ne modifie **pas** `~/.ssh/config` ni l'agent SSH.
-Pour ne pas non plus remplir `~/.ssh/known_hosts` avec les VMs de test, on peut ajouter `-o UserKnownHostsFile=$HOME/tp-cloud-keys/known_hosts` à chaque commande `ssh`.
-
-- [ ] Attendre la fin de cloud-init (quelques minutes), puis :
-  ```bash
-  ssh -i ~/tp-cloud-keys/admin admin@<IP_flottante_recette>
-  hostname
-  cloud-init status
-  dpkg -l nginx postgresql vim git curl htop python3 | grep ^ii
-  sudo -n true && echo "sudo OK"
-  ```
-  Attendu : `recette`, `status: done`, tous les paquets listés, `sudo OK`.
-- [ ] Droits de `dev` (avec `-i ~/tp-cloud-keys/dev`) :
-  - recette : `sudo -n true` fonctionne ;
-  - preprod / prod : connexion OK, `sudo -n true` **échoue** ;
-  - backup : connexion **refusée**.
-- [ ] Accès à vm-backup **par rebond** (pas d'IP flottante), sans rien changer à la config SSH :
-  ```bash
-  ssh -i ~/tp-cloud-keys/admin \
-      -o ProxyCommand="ssh -i $HOME/tp-cloud-keys/admin -W %h:%p admin@<IP_flottante_prod>" \
-      admin@192.168.30.13
-  ```
-  `ProxyCommand` permet de donner la clé pour la VM de rebond, ce que l'option `-J` ne fait pas.
-- [ ] Règles réseau : `ping` OK vers les 3 IP flottantes, port 5432 ouvert sur recette/preprod mais **fermé** sur prod (`nc -zv <ip> 5432`), et vm-backup joignable en SSH uniquement depuis les 3 VMs.
-- [ ] Nommage : toutes les ressources sont en `<etudiant1>.<etudiant2>.<client>.<role>`.
-- [ ] Lancer `./destroy.sh <client>` puis vérifier que **tout** a disparu.
-
-- [ ] **Commit n°14** – À chaque bug corrigé (remplacer les <...>) :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add <fichiers corrigés>
-  git commit -m "fix(<partie>): <ce qui est corrigé>"
-  git push
-  ```
-
-## Étape 13 – Pipeline GitLab CI Shellcheck
-
-- [ ] Vérifier en local d'abord :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/variables.sh lib/functions.sh
-  ```
-- [ ] `.gitlab-ci.yml` (runners partagés gitlab.com) :
-  ```yaml
-  stages:
-    - lint
-
-  shellcheck:
-    stage: lint
-    image: koalaman/shellcheck-alpine:stable
-    script:
-      - shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  ```
-- [ ] Après un push sur GitLab : **Build > Pipelines**, le job doit être vert.
-
-- [ ] **Commit n°13** :
-  ```bash
-  shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-  git add .gitlab-ci.yml
-  git commit -m "ci: add shellcheck pipeline"
-  git push
-  ```
-
-## Étape 14 – README final et rendu (avant le 20/12/2026)
-
-Le dépôt GitLab [`monteil-langard_tp-devops`](https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops) existe déjà, il est privé et contient nos deux noms.
-
-- [ ] Vérifier dans **Manage > Members** : nous deux (Maintainer) et le formateur avec le rôle **Developer**, personne d'autre.
-- [ ] Fusionner les branches dans `main` par merge request : **Code > Merge requests > New merge request**, branche source `monteil` (ou `langard`), cible `main`. L'autre relit, puis **Merge**.
-- [ ] README final (critères notés) : **objectif**, **prérequis** (WSL/Linux, client OpenStack, openrc, clés SSH), **utilisation** (`./deploy.sh <client>`, `./destroy.sh <client>`, accès SSH par rebond), **répartition du travail**.
-- [ ] Paragraphe **IA générative** si utilisée : outil(s), pour quoi faire, méthode de travail.
-- [ ] Dernier push **au plus tard le 20 décembre 2026**, pipeline vert sur `main`.
-- [ ] Préparer l'oral : chacun doit pouvoir expliquer **tout** le code.
-
-## Plan de commits
-
-### Comment commiter
-
-Depuis le dossier du dépôt GitLab, à la fin d'une étape qui fonctionne :
-
-```bash
-shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
-git status
-git add <fichiers de l'étape>
-git commit -m "<titre>" -m "<explication>"
-git push -u origin <votre-branche>
+Ouvrir WSL : touche Windows, taper `wsl`, Entrée. Ou depuis PowerShell :
+```powershell
+wsl ~
 ```
 
-- Le **titre** (1er `-m`) : en anglais, à l'impératif, moins de 72 caractères, préfixé par le type (`feat`, `fix`, `chore`, `ci`, `docs`).
-- L'**explication** (2e `-m`) : en anglais, ce qui a été fait et pourquoi.
-- Ajouter **uniquement** les fichiers de l'étape (`git add <fichier>`), pas `git add .` à l'aveugle : vérifier avec `git status` qu'aucun `openrc` ni clé privée ne part.
-- Après un `git push`, vérifier le pipeline dans **Build > Pipelines** (à partir du commit n°13).
-
-### Quand et avec quel texte
-
-| N° | Quand | Fichiers | Titre | Explication |
-|---|---|---|---|---|
-| 1 | Fin étape 2 | `.gitignore`, `.gitattributes`, `deploy.sh`, `destroy.sh`, `config/`, `lib/` | `chore: add project structure and git settings` | `Create the script skeleton, ignore OpenStack credentials and private keys, and force LF line endings for shell scripts.` |
-| 2 | Fin étape 4 | `config/variables.sh` | `feat(config): add deployment variables` | `Declare image, flavors, fixed IPs, external network, DNS, packages and SSH public keys in a single file so scripts contain no hard-coded values.` |
-| 3 | Étape 5 (log, erreurs, vérifs) | `lib/functions.sh` | `feat(lib): add logging and input validation functions` | `Add log_info, log_error, exit_with_error, check_client_name_argument and check_openstack_credentials to fail early with clear messages.` |
-| 4 | Fin étape 5 | `lib/functions.sh` | `feat(lib): add resource naming and existence helpers` | `Build every resource name as <student1>.<student2>.<client>.<role> and check if a resource already exists so the deployment can be re-run safely.` |
-| 5 | Fin étape 6 | `lib/functions.sh` | `feat(network): create network, subnet and router` | `Create the client network with subnet 192.168.30.0/24 and the school DNS, and a router with the iwan external gateway.` |
-| 6 | Fin étape 7 | `lib/functions.sh` (+ `config/variables.sh` si ports ajoutés) | `feat(security): add least-privilege security groups` | `Create one security group per VM: web ports and ICMP from anywhere, PostgreSQL only on recette and preprod, SSH and ICMP on backup only from the three other VMs.` |
-| 7 | Étape 8 (base) | `lib/functions.sh` | `feat(cloud-init): generate user-data for each VM` | `Generate cloud-init user-data with system upgrade, hostname from the role, common and role-specific packages, and ansible and admin users with passwordless sudo.` |
-| 8 | Fin étape 8 | `lib/functions.sh` | `feat(cloud-init): set dev user permissions per environment` | `Give dev sudo on recette, a non-sudo account on preprod and prod, and no account on backup.` |
-| 9 | Étape 9 (ports + VMs) | `lib/functions.sh` | `feat(compute): create ports with fixed IPs and servers` | `Create a port with the fixed IP and security group of each VM, then boot the server on that port with its cloud-init user-data.` |
-| 10 | Fin étape 9 | `lib/functions.sh` | `feat(compute): attach floating IPs except on backup` | `Allocate a floating IP on iwan for recette, preprod and prod, tracked by its description, and print a deployment summary.` |
-| 11 | Fin étape 10 | `deploy.sh` | `feat: add deploy script` | `Deploy the whole client infrastructure from the client name only, with strict mode and error handling.` |
-| 12 | Fin étape 11 | `destroy.sh` (+ `lib/functions.sh`) | `feat: add destroy script` | `Delete every resource of a client in dependency order: floating IPs, servers, ports, router, subnet, network and security groups. Missing resources are skipped.` |
-| 13 | Fin étape 13 | `.gitlab-ci.yml` | `ci: add shellcheck pipeline` | `Run shellcheck on every push using gitlab.com shared runners.` |
-| 14 | Pendant l'étape 12, à chaque bug | fichiers corrigés | `fix(<partie>): <ce qui est corrigé>` | Ex. : `fix(security): restrict backup SSH to internal VMs` / `Backup was reachable from the whole subnet; allow only the three VM fixed IPs.` |
-| 15 | Étape 14 | `README.md` | `docs: write README with goal, prerequisites and usage` | `Describe the project goal, required tools and credentials, how to run deploy and destroy, and how to reach the backup VM through a jump host.` |
-| 16 | Étape 14 | `README.md` | `docs: add generative AI usage section` | `Explain which AI tools were used, for what, and how their output was checked.` |
-
-### Commandes prêtes à copier (titre seul)
-
-Remplacer `monteil` par `langard` pour ton collègue. Le `-u origin <branche>` n'est utile qu'au premier push ; ensuite `git push` suffit.
-Si un fichier n'a pas changé (ex. `config/variables.sh` au commit n°6), Git l'ignore simplement.
-
-**Commit n°1** – Fin étape 2
+Installer les outils (le client OpenStack depuis `apt`, comme le demande le sujet) et configurer Git **avec son propre nom**, car l'historique est noté :
 ```bash
+sudo apt update
+sudo apt install -y python3-openstackclient shellcheck git openssh-client netcat-openbsd
+openstack --version
+shellcheck --version
+git config --global user.name "Prénom Nom"
+git config --global user.email "adresse@exemple.fr"
+git config --global core.autocrlf input
+```
+`core.autocrlf input` empêche Git d'ajouter des fins de ligne Windows (`\r`) qui cassent les scripts Bash.
+
+Pour éditer les fichiers : `code .` dans un dossier ouvre VS Code connecté à WSL.
+
+## Étape 1 – Accès à OpenStack
+
+**Pourquoi :** les scripts parlent à OpenStack avec un **identifiant d'application** (plus sûr que son mot de passe), chargé par un fichier `openrc`.
+
+1. Interface web OpenStack de l'IUT > **Identité > Identifiants d'application** > **Créer** : rôle **`member`**, secret **sans caractères spéciaux**, expiration après le 20/12.
+2. Télécharger le fichier **openrc**, puis le copier dans WSL **hors du dépôt** :
+```bash
+mkdir -p ~/openstack
+cp /mnt/c/Users/$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r')/Downloads/*openrc*.sh ~/openstack/
+ls ~/openstack
+```
+3. À faire **dans chaque nouveau terminal** avant de lancer les scripts :
+```bash
+source ~/openstack/*openrc*.sh
+openstack token issue
+openstack image list | grep debian-13
+openstack flavor list
+openstack network show 6f25282c-0ad5-4f3d-bba0-563d09c7f6b8 -c name
+```
+`token issue` doit afficher un jeton, l'image `debian-13-generic-cloud-v2026.02` et les flavors `m1.nano` / `m1.micro` doivent apparaître, et le réseau doit s'appeler `iwan`.
+
+⚠️ Le fichier `openrc` contient le secret : il ne va **jamais** dans le dépôt.
+
+## Étape 2 – Jeton GitLab, clonage et arborescence
+
+### 2.1 Créer son jeton GitLab (chacun le sien)
+
+**Pourquoi :** on pousse en HTTPS avec un jeton plutôt qu'en SSH, pour ne pas toucher à sa config SSH.
+
+1. gitlab.com > avatar > **Edit profile** > **Access > Personal access tokens** (<https://gitlab.com/-/user_settings/personal_access_tokens>).
+2. Flèche de **Generate token** > **Legacy token**.
+3. Token name `tp-devops-wsl`, expiration `2026-12-31`, scopes **`read_repository`** et **`write_repository`** uniquement.
+4. Valider et **copier tout de suite** le jeton `glpat-...` (affiché une seule fois).
+
+### 2.2 Cloner le dépôt et créer sa branche
+
+```bash
+git config --global credential.helper store
+cd ~
+git clone https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops.git
+cd monteil-langard_tp-devops
+git switch -c monteil
+```
+Username : votre identifiant GitLab. Password : le jeton (rien ne s'affiche en le collant, c'est normal). `credential.helper store` le mémorise pour les prochains `push`.
+
+**Pourquoi une branche chacun :** chacun construit toute l'infra de son côté, sans écraser le travail de l'autre. On fusionne dans `main` à la fin (étape 14).
+
+### 2.3 Arborescence
+
+**Pourquoi :** le sujet demande de séparer les variables et les fonctions des scripts principaux. Chaque fichier commence par un *shebang* (`#!/usr/bin/env bash`), sinon Shellcheck renvoie l'erreur SC2148.
+
+```bash
+mkdir -p config lib
+for script in deploy.sh destroy.sh config/variables.sh lib/functions.sh; do
+    printf '#!/usr/bin/env bash\n' > "$script"
+done
+chmod +x deploy.sh destroy.sh
+printf '%s\n' '*openrc*' 'clouds.yaml' '*.pem' '*.key' 'id_*' > .gitignore
+printf '%s\n' '*.sh text eol=lf' '*.yml text eol=lf' '*.yaml text eol=lf' > .gitattributes
+```
+`.gitignore` empêche de committer par erreur l'openrc ou une clé privée ; `.gitattributes` force les fins de ligne Linux.
+
+**Commit n°1 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
 git add .gitignore .gitattributes deploy.sh destroy.sh config lib
 git commit -m "chore: add project structure and git settings"
 git push -u origin monteil
 ```
 
-**Commit n°2** – Fin étape 4
+## Étape 3 – Clés SSH du TP
+
+**Pourquoi :** le sujet interdit que les scripts génèrent des clés. On les crée **une fois à la main**, une par utilisateur, dans un dossier à part (pas dans `~/.ssh`), et seules les **clés publiques** iront dans le fichier de variables.
+
 ```bash
+mkdir -p ~/tp-cloud-keys
+chmod 700 ~/tp-cloud-keys
+ssh-keygen -t ed25519 -N "" -f ~/tp-cloud-keys/ansible -C "ansible"
+ssh-keygen -t ed25519 -N "" -f ~/tp-cloud-keys/admin -C "admin"
+ssh-keygen -t ed25519 -N "" -f ~/tp-cloud-keys/dev -C "dev"
+cat ~/tp-cloud-keys/*.pub
+```
+Pas de commit : ces fichiers sont hors du dépôt.
+
+## Étape 4 – Fichier de variables
+
+**Pourquoi :** aucune valeur ne doit être écrite en dur dans les scripts. Tout ce qui peut changer (noms, IPs, image, flavors, clés) est ici.
+
+Remplacer les trois clés par les lignes affichées par `cat ~/tp-cloud-keys/*.pub` avant de lancer ce bloc (ou après, dans VS Code) :
+```bash
+cat > config/variables.sh <<'EOF'
+#!/usr/bin/env bash
+# shellcheck disable=SC2034
+
+STUDENT1_NAME="monteil"
+STUDENT2_NAME="langard"
+
+IMAGE_NAME="debian-13-generic-cloud-v2026.02"
+EXTERNAL_NETWORK_ID="6f25282c-0ad5-4f3d-bba0-563d09c7f6b8"
+DNS_SERVER="10.26.255.253"
+SUBNET_CIDR="192.168.30.0/24"
+
+VM_ROLES=("vm-recette" "vm-preprod" "vm-prod" "vm-backup")
+declare -A VM_FIXED_IP=(       [vm-recette]="192.168.30.10" [vm-preprod]="192.168.30.11" [vm-prod]="192.168.30.12" [vm-backup]="192.168.30.13" )
+declare -A VM_FLAVOR=(         [vm-recette]="m1.nano"       [vm-preprod]="m1.micro"      [vm-prod]="m1.micro"      [vm-backup]="m1.nano" )
+declare -A VM_HAS_FLOATING_IP=( [vm-recette]="true" [vm-preprod]="true" [vm-prod]="true" [vm-backup]="false" )
+
+COMMON_PACKAGES=("vim" "git" "curl" "htop" "python3")
+WEB_SERVER_PACKAGES=("nginx" "postgresql")
+BACKUP_SERVER_PACKAGES=("rsync")
+
+ANSIBLE_SSH_PUBLIC_KEY="ssh-ed25519 AAAA...remplacer... ansible"
+ADMIN_SSH_PUBLIC_KEY="ssh-ed25519 AAAA...remplacer... admin"
+DEV_SSH_PUBLIC_KEY="ssh-ed25519 AAAA...remplacer... dev"
+EOF
+```
+
+**Explications**
+- `# shellcheck disable=SC2034` : sans cette ligne, Shellcheck signale chaque variable comme « inutilisée », car elles ne servent que dans les scripts qui chargent ce fichier avec `source`.
+- `declare -A` crée un **tableau associatif** : `${VM_FLAVOR[vm-prod]}` vaut `m1.micro`. Ça évite d'écrire un `if` par VM.
+- `VM_ROLES` donne l'ordre de création des VMs.
+
+**Commit n°2 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
 git add config/variables.sh
 git commit -m "feat(config): add deployment variables"
 git push
 ```
 
-**Commit n°3** – Étape 5 (log, erreurs, vérifs)
+## Étape 5 – Fonctions de base
+
+**Pourquoi :** des petites fonctions réutilisables pour afficher des messages, arrêter proprement en cas d'erreur et vérifier les prérequis **avant** de créer quoi que ce soit.
+
+### 5.1 Messages et vérifications
+
 ```bash
+cat > lib/functions.sh <<'EOF'
+#!/usr/bin/env bash
+
+log_info() {
+    printf '[%s] INFO  %s\n' "$(date '+%H:%M:%S')" "$*"
+}
+
+log_error() {
+    printf '[%s] ERROR %s\n' "$(date '+%H:%M:%S')" "$*" >&2
+}
+
+exit_with_error() {
+    log_error "$*"
+    exit 1
+}
+
+check_client_name_argument() {
+    if [[ $# -ne 1 ]]; then
+        exit_with_error "Usage: $0 <client_name>"
+    fi
+    if [[ ! $1 =~ ^[a-z0-9-]+$ ]]; then
+        exit_with_error "Invalid client name '$1': use lowercase letters, digits and hyphens only."
+    fi
+}
+
+check_openstack_credentials() {
+    if ! command -v openstack >/dev/null 2>&1; then
+        exit_with_error "OpenStack CLI not found. Install it with: sudo apt install python3-openstackclient"
+    fi
+    if ! openstack token issue >/dev/null 2>&1; then
+        exit_with_error "OpenStack authentication failed. Load your credentials first: source <openrc-file>"
+    fi
+}
+EOF
+```
+
+**Explications**
+- `log_error` écrit sur la sortie d'erreur (`>&2`), séparée des messages normaux.
+- `exit_with_error` affiche l'erreur puis quitte avec le code 1 : le script s'arrête avec un message clair.
+- `check_client_name_argument` vérifie qu'il y a **un seul** paramètre, composé de minuscules, chiffres et tirets (le nom sert dans tous les noms de ressources).
+- `check_openstack_credentials` vérifie que le client OpenStack est installé et que l'`openrc` a été chargé.
+
+**Commit n°3 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
 git add lib/functions.sh
 git commit -m "feat(lib): add logging and input validation functions"
 git push
 ```
 
-**Commit n°4** – Fin étape 5
+### 5.2 Nommage et existence des ressources
+
 ```bash
+cat >> lib/functions.sh <<'EOF'
+
+build_resource_name() {
+    local role="$1"
+    echo "${STUDENT1_NAME}.${STUDENT2_NAME}.${CLIENT_NAME}.${role}"
+}
+
+resource_exists() {
+    local resource_name="$1"
+    shift
+    openstack "$@" show "$resource_name" >/dev/null 2>&1
+}
+
+delete_resource_if_exists() {
+    local resource_name="$1"
+    shift
+    if resource_exists "$resource_name" "$@"; then
+        log_info "Deleting $* ${resource_name}"
+        openstack "$@" delete "$resource_name"
+    fi
+}
+EOF
+```
+
+**Explications**
+- `build_resource_name vm-prod` renvoie `monteil.langard.<client>.vm-prod` : le nommage du sujet est garanti partout.
+- `resource_exists <nom> <type>` lance `openstack <type> show <nom>` en silence et renvoie vrai si la ressource existe. Le type peut faire deux mots (`security group`), d'où `shift` puis `"$@"`.
+- Grâce à ces tests, on peut **relancer** les scripts sans erreur : ce qui existe déjà est ignoré (idempotence).
+- `delete_resource_if_exists` servira au script de suppression.
+
+**Commit n°4 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
 git add lib/functions.sh
 git commit -m "feat(lib): add resource naming and existence helpers"
 git push
 ```
 
-**Commit n°5** – Fin étape 6
+### 5.5 Rattrapage si tes commits 3 et 4 sont déjà faits
+
+Si tu avais suivi l'ancienne procédure, ton `lib/functions.sh` diffère de celui-ci. Recopie les blocs 5.1 puis 5.2 (le 5.1 **réécrit** le fichier, le 5.2 ajoute à la fin). Si tu avais déjà ajouté les fonctions réseau, recopie aussi le bloc de l'étape 6 ensuite. Puis :
 ```bash
-git add lib/functions.sh
+git diff --stat
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+git add lib/functions.sh config/variables.sh
+git commit -m "refactor(lib): align helper functions with the deployment design"
+git push
+```
+Si tu as recopié l'étape 6 dans ce rattrapage, ne refais pas le commit n°5 : passe directement à l'étape 7.
+
+## Étape 6 – Réseau, sous-réseau, routeur
+
+**Pourquoi :** les VMs ont besoin d'un réseau privé 192.168.30.0/24, et d'un routeur vers `iwan` pour sortir sur Internet et recevoir des IP flottantes.
+
+```bash
+cat >> config/variables.sh <<'EOF'
+
+SUBNET_ALLOCATION_POOL="start=192.168.30.100,end=192.168.30.200"
+EOF
+
+cat >> lib/functions.sh <<'EOF'
+
+create_network() {
+    local network_name
+    network_name="$(build_resource_name network)"
+    if resource_exists "$network_name" network; then
+        log_info "Network ${network_name} already exists"
+        return 0
+    fi
+    log_info "Creating network ${network_name}"
+    openstack network create "$network_name" >/dev/null
+}
+
+create_subnet() {
+    local subnet_name
+    subnet_name="$(build_resource_name subnet)"
+    if resource_exists "$subnet_name" subnet; then
+        log_info "Subnet ${subnet_name} already exists"
+        return 0
+    fi
+    log_info "Creating subnet ${subnet_name} (${SUBNET_CIDR})"
+    openstack subnet create "$subnet_name" \
+        --network "$(build_resource_name network)" \
+        --subnet-range "$SUBNET_CIDR" \
+        --allocation-pool "$SUBNET_ALLOCATION_POOL" \
+        --dns-nameserver "$DNS_SERVER" >/dev/null
+}
+
+create_router() {
+    local router_name
+    router_name="$(build_resource_name router)"
+    if resource_exists "$router_name" router; then
+        log_info "Router ${router_name} already exists"
+        return 0
+    fi
+    log_info "Creating router ${router_name}"
+    openstack router create "$router_name" >/dev/null
+    openstack router set "$router_name" --external-gateway "$EXTERNAL_NETWORK_ID"
+    openstack router add subnet "$router_name" "$(build_resource_name subnet)"
+}
+EOF
+```
+
+**Explications**
+- `--allocation-pool` limite les adresses distribuées automatiquement (DHCP, routeur) à .100–.200. Sans ça, OpenStack pourrait donner .10 à un port interne **avant** qu'on crée la VM recette, et la création échouerait.
+- `--dns-nameserver` donne le DNS de l'IUT aux VMs (sinon `apt` ne trouve pas les dépôts).
+- `router set --external-gateway` relie le routeur à `iwan` ; `router add subnet` le relie à notre sous-réseau.
+
+**Test à la main** (avec un nom de client de test) :
+```bash
+source ~/openstack/*openrc*.sh
+bash -c 'source config/variables.sh; source lib/functions.sh; CLIENT_NAME=test-monteil; create_network; create_subnet; create_router'
+openstack router show monteil.langard.test-monteil.router -c external_gateway_info -c interfaces_info
+```
+On supprimera ces ressources de test avec `destroy.sh` à l'étape 12 (ou relancer : rien n'est recréé en double).
+
+**Commit n°5 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+git add config/variables.sh lib/functions.sh
 git commit -m "feat(network): create network, subnet and router"
 git push
 ```
 
-**Commit n°6** – Fin étape 7
+## Étape 7 – Groupes de sécurité
+
+**Pourquoi :** principe du moindre privilège : chaque VM n'ouvre que ce dont elle a besoin.
+
+| Groupe | Entrant autorisé | Depuis |
+|---|---|---|
+| `sg-recette`, `sg-preprod` | TCP 22, 80, 443, 5432 + ICMP | partout (`0.0.0.0/0`) |
+| `sg-prod` | TCP 22, 80, 443 + ICMP | partout |
+| `sg-backup` | TCP 22 + ICMP | 192.168.30.10, .11, .12 uniquement |
+
 ```bash
-git add lib/functions.sh config/variables.sh
+cat >> config/variables.sh <<'EOF'
+
+PUBLIC_SOURCE_CIDR="0.0.0.0/0"
+declare -A VM_ALLOWED_TCP_PORTS=( [vm-recette]="22 80 443 5432" [vm-preprod]="22 80 443 5432" [vm-prod]="22 80 443" [vm-backup]="22" )
+EOF
+
+cat >> lib/functions.sh <<'EOF'
+
+build_security_group_name() {
+    local role="$1"
+    build_resource_name "sg-${role#vm-}"
+}
+
+list_allowed_source_cidrs() {
+    local role="$1"
+    local other_role
+    if [[ "${VM_HAS_FLOATING_IP[$role]}" == "true" ]]; then
+        echo "$PUBLIC_SOURCE_CIDR"
+        return 0
+    fi
+    for other_role in "${VM_ROLES[@]}"; do
+        if [[ "$other_role" != "$role" ]]; then
+            echo "${VM_FIXED_IP[$other_role]}/32"
+        fi
+    done
+}
+
+allow_ingress_tcp_port() {
+    local security_group="$1"
+    local port="$2"
+    local source_cidr="$3"
+    openstack security group rule create "$security_group" \
+        --ingress --ethertype IPv4 --protocol tcp \
+        --dst-port "$port" --remote-ip "$source_cidr" >/dev/null
+}
+
+allow_ingress_icmp() {
+    local security_group="$1"
+    local source_cidr="$2"
+    openstack security group rule create "$security_group" \
+        --ingress --ethertype IPv4 --protocol icmp \
+        --remote-ip "$source_cidr" >/dev/null
+}
+
+create_security_group() {
+    local role="$1"
+    local security_group source_cidr port
+    local -a allowed_ports
+    security_group="$(build_security_group_name "$role")"
+    if resource_exists "$security_group" security group; then
+        log_info "Security group ${security_group} already exists"
+        return 0
+    fi
+    log_info "Creating security group ${security_group}"
+    openstack security group create "$security_group" >/dev/null
+    read -ra allowed_ports <<< "${VM_ALLOWED_TCP_PORTS[$role]}"
+    while read -r source_cidr; do
+        for port in "${allowed_ports[@]}"; do
+            allow_ingress_tcp_port "$security_group" "$port" "$source_cidr"
+        done
+        allow_ingress_icmp "$security_group" "$source_cidr"
+    done < <(list_allowed_source_cidrs "$role")
+}
+
+create_security_groups() {
+    local role
+    for role in "${VM_ROLES[@]}"; do
+        create_security_group "$role"
+    done
+}
+EOF
+```
+
+**Explications**
+- Les ports autorisés par VM sont dans `VM_ALLOWED_TCP_PORTS` : pour ouvrir un port, on modifie la variable, pas le code.
+- `list_allowed_source_cidrs` : une VM **avec** IP flottante est publique (`0.0.0.0/0`) ; la VM **sans** IP flottante (backup) n'accepte que les IP fixes des autres VMs (`/32` = une seule adresse).
+- `read -ra` transforme `"22 80 443"` en tableau pour la boucle.
+- Le trafic sortant est autorisé automatiquement par OpenStack à la création du groupe.
+- On n'attache **pas** le groupe `default` aux VMs (il est trop permissif) : à l'étape 9, chaque port reçoit uniquement son groupe.
+
+**Commit n°6 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+git add config/variables.sh lib/functions.sh
 git commit -m "feat(security): add least-privilege security groups"
 git push
 ```
 
-**Commit n°7** – Étape 8 (base)
+## Étape 8 – cloud-init
+
+**Pourquoi :** cloud-init configure chaque VM à son premier démarrage : mise à jour, nom d'hôte, paquets, utilisateurs, clés SSH et sudo. Le script génère un fichier `user-data` par VM à partir des variables.
+
+### 8.1 Variables cloud-init
+
 ```bash
+sed -i '/^WEB_SERVER_PACKAGES=/d; /^BACKUP_SERVER_PACKAGES=/d' config/variables.sh
+
+cat >> config/variables.sh <<'EOF'
+
+declare -A VM_ROLE_PACKAGES=( [vm-recette]="nginx postgresql" [vm-preprod]="nginx postgresql" [vm-prod]="nginx postgresql" [vm-backup]="rsync" )
+PASSWORDLESS_SUDO_RULE="ALL=(ALL) NOPASSWD:ALL"
+declare -A DEV_USER_ACCESS=( [vm-recette]="sudo" [vm-preprod]="no-sudo" [vm-prod]="no-sudo" [vm-backup]="none" )
+EOF
+```
+
+**Explications**
+- Le `sed` supprime les deux anciennes listes de paquets, remplacées par `VM_ROLE_PACKAGES` (paquets par VM).
+- `DEV_USER_ACCESS` décrit les droits de `dev` : `sudo` (recette), `no-sudo` (preprod, prod), `none` (backup : pas de compte, donc aucun accès).
+
+**Commit n°7 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+git add config/variables.sh
+git commit -m "feat(config): add cloud-init packages and user access settings"
+git push
+```
+
+### 8.2 Génération du user-data
+
+```bash
+cat >> lib/functions.sh <<'EOF'
+
+build_package_list() {
+    local role="$1"
+    local package
+    local -a role_packages
+    read -ra role_packages <<< "${VM_ROLE_PACKAGES[$role]}"
+    for package in "${COMMON_PACKAGES[@]}" "${role_packages[@]}"; do
+        echo "  - ${package}"
+    done
+}
+
+build_user_entry() {
+    local user_name="$1"
+    local public_key="$2"
+    local sudo_rule="$3"
+    echo "  - name: ${user_name}"
+    echo "    shell: /bin/bash"
+    echo "    lock_passwd: true"
+    if [[ -n "$sudo_rule" ]]; then
+        echo "    sudo: \"${sudo_rule}\""
+    fi
+    echo "    ssh_authorized_keys:"
+    echo "      - ${public_key}"
+}
+
+build_dev_user_entry() {
+    local role="$1"
+    case "${DEV_USER_ACCESS[$role]}" in
+        sudo)
+            build_user_entry dev "$DEV_SSH_PUBLIC_KEY" "$PASSWORDLESS_SUDO_RULE"
+            ;;
+        no-sudo)
+            build_user_entry dev "$DEV_SSH_PUBLIC_KEY" ""
+            ;;
+        none)
+            ;;
+        *)
+            exit_with_error "Unknown dev access '${DEV_USER_ACCESS[$role]}' for ${role}"
+            ;;
+    esac
+}
+
+generate_cloud_init_user_data() {
+    local role="$1"
+    local output_file="$2"
+    {
+        echo "#cloud-config"
+        echo "hostname: ${role#vm-}"
+        echo "manage_etc_hosts: true"
+        echo "package_update: true"
+        echo "package_upgrade: true"
+        echo "packages:"
+        build_package_list "$role"
+        echo "users:"
+        build_user_entry ansible "$ANSIBLE_SSH_PUBLIC_KEY" "$PASSWORDLESS_SUDO_RULE"
+        build_user_entry admin "$ADMIN_SSH_PUBLIC_KEY" "$PASSWORDLESS_SUDO_RULE"
+        build_dev_user_entry "$role"
+    } > "$output_file"
+}
+EOF
+```
+
+**Explications**
+- `hostname: ${role#vm-}` : `${role#vm-}` retire le préfixe, `vm-prod` donne `prod`.
+- `manage_etc_hosts: true` ajoute le nom d'hôte dans `/etc/hosts` (évite l'avertissement « sudo: unable to resolve host »).
+- `package_update` + `package_upgrade` : mise à jour au premier démarrage.
+- `sudo: "ALL=(ALL) NOPASSWD:ALL"` : sudo sans mot de passe. Sans cette ligne, l'utilisateur n'a pas sudo.
+- `lock_passwd: true` : pas de connexion par mot de passe, seulement par clé.
+- La liste `users` ne contient pas `default` : l'utilisateur par défaut de l'image n'est pas créé, seuls nos trois utilisateurs existent.
+
+**Test à la main** (affiche le fichier généré pour prod, sans rien créer) :
+```bash
+bash -c 'source config/variables.sh; source lib/functions.sh; generate_cloud_init_user_data vm-prod /tmp/user-data-prod.yaml'
+cat /tmp/user-data-prod.yaml
+```
+Vérifier : `hostname: prod`, `nginx` et `postgresql` dans les paquets, `dev` présent **sans** ligne `sudo`.
+
+**Commit n°8 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
 git add lib/functions.sh
 git commit -m "feat(cloud-init): generate user-data for each VM"
 git push
 ```
 
-**Commit n°8** – Fin étape 8
+## Étape 9 – Ports, VMs et IP flottantes
+
+**Pourquoi :** pour imposer l'IP fixe et le groupe de sécurité, on crée d'abord un **port** réseau, puis la VM branchée dessus. Ensuite, les trois VMs publiques reçoivent une IP flottante sur `iwan`.
+
+### 9.1 Ports et serveurs
+
 ```bash
-git add lib/functions.sh
-git commit -m "feat(cloud-init): set dev user permissions per environment"
-git push
+cat >> lib/functions.sh <<'EOF'
+
+build_port_name() {
+    local role="$1"
+    build_resource_name "port-${role#vm-}"
+}
+
+create_port_with_fixed_ip() {
+    local role="$1"
+    local port_name
+    port_name="$(build_port_name "$role")"
+    if resource_exists "$port_name" port; then
+        log_info "Port ${port_name} already exists"
+        return 0
+    fi
+    log_info "Creating port ${port_name} (${VM_FIXED_IP[$role]})"
+    openstack port create "$port_name" \
+        --network "$(build_resource_name network)" \
+        --fixed-ip subnet="$(build_resource_name subnet)",ip-address="${VM_FIXED_IP[$role]}" \
+        --security-group "$(build_security_group_name "$role")" >/dev/null
+}
+
+create_server() {
+    local role="$1"
+    local server_name port_id user_data_file
+    server_name="$(build_resource_name "$role")"
+    if resource_exists "$server_name" server; then
+        log_info "Server ${server_name} already exists"
+        return 0
+    fi
+    port_id="$(openstack port show "$(build_port_name "$role")" -f value -c id)"
+    user_data_file="$(mktemp)"
+    generate_cloud_init_user_data "$role" "$user_data_file"
+    log_info "Creating server ${server_name} (this takes about one minute)"
+    openstack server create "$server_name" \
+        --image "$IMAGE_NAME" \
+        --flavor "${VM_FLAVOR[$role]}" \
+        --port "$port_id" \
+        --user-data "$user_data_file" \
+        --wait >/dev/null
+    rm -f "$user_data_file"
+}
+EOF
 ```
 
-**Commit n°9** – Étape 9 (ports + VMs)
+**Explications**
+- `--fixed-ip subnet=...,ip-address=...` impose l'IP du schéma ; `--security-group` n'attache que notre groupe.
+- `mktemp` crée un fichier temporaire pour le user-data, supprimé après la création.
+- `--wait` attend que la VM soit `ACTIVE` avant de continuer.
+
+**Commit n°9 :**
 ```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
 git add lib/functions.sh
 git commit -m "feat(compute): create ports with fixed IPs and servers"
 git push
 ```
 
-**Commit n°10** – Fin étape 9
+### 9.2 IP flottantes et récapitulatif
+
 ```bash
+cat >> lib/functions.sh <<'EOF'
+
+build_floating_ip_description() {
+    local role="$1"
+    build_resource_name "fip-${role#vm-}"
+}
+
+find_floating_ip_address() {
+    local description="$1"
+    openstack floating ip list --long -f value -c "Floating IP Address" -c Description \
+        | awk -v description="$description" '$2 == description { print $1 }'
+}
+
+attach_floating_ip() {
+    local role="$1"
+    local server_name description floating_ip
+    if [[ "${VM_HAS_FLOATING_IP[$role]}" != "true" ]]; then
+        return 0
+    fi
+    server_name="$(build_resource_name "$role")"
+    description="$(build_floating_ip_description "$role")"
+    floating_ip="$(find_floating_ip_address "$description")"
+    if [[ -n "$floating_ip" ]]; then
+        log_info "Floating IP ${floating_ip} already exists for ${server_name}"
+        return 0
+    fi
+    # Floating IPs cannot be named, so they are tracked by their description.
+    floating_ip="$(openstack floating ip create "$EXTERNAL_NETWORK_ID" \
+        --description "$description" -f value -c floating_ip_address)"
+    openstack server add floating ip "$server_name" "$floating_ip"
+    log_info "Floating IP ${floating_ip} attached to ${server_name}"
+}
+
+create_virtual_machine() {
+    local role="$1"
+    create_port_with_fixed_ip "$role"
+    create_server "$role"
+    attach_floating_ip "$role"
+}
+
+print_deployment_summary() {
+    local role floating_ip
+    log_info "Deployment summary for client ${CLIENT_NAME}:"
+    for role in "${VM_ROLES[@]}"; do
+        floating_ip="none"
+        if [[ "${VM_HAS_FLOATING_IP[$role]}" == "true" ]]; then
+            floating_ip="$(find_floating_ip_address "$(build_floating_ip_description "$role")")"
+        fi
+        printf '    %-45s %-15s %s\n' "$(build_resource_name "$role")" "${VM_FIXED_IP[$role]}" "$floating_ip"
+    done
+}
+EOF
+```
+
+**Explications**
+- Une IP flottante n'a pas de nom : on la retrouve grâce à sa **description** (`monteil.langard.<client>.fip-prod`). C'est le seul commentaire du code, car ce *pourquoi* ne se devine pas.
+- `find_floating_ip_address` liste les IP flottantes et garde celle dont la description correspond (`awk`).
+- `create_virtual_machine` enchaîne port, serveur, IP flottante pour une VM.
+- `print_deployment_summary` affiche nom, IP fixe et IP flottante de chaque VM.
+
+**Commit n°10 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
 git add lib/functions.sh
-git commit -m "feat(compute): attach floating IPs except on backup"
+git commit -m "feat(compute): attach floating IPs and print a deployment summary"
 git push
 ```
 
-**Commit n°11** – Fin étape 10
+## Étape 10 – Script deploy.sh et premier déploiement
+
+**Pourquoi :** le script principal charge les variables et les fonctions, puis appelle les étapes dans l'ordre. Il se lit comme une liste d'actions.
+
 ```bash
+cat > deploy.sh <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=config/variables.sh
+source "${SCRIPT_DIR}/config/variables.sh"
+# shellcheck source=lib/functions.sh
+source "${SCRIPT_DIR}/lib/functions.sh"
+
+trap 'log_error "Deployment failed. Run ./destroy.sh ${CLIENT_NAME:-<client_name>} to clean up."' ERR
+
+main() {
+    check_client_name_argument "$@"
+    CLIENT_NAME="$1"
+    check_openstack_credentials
+
+    create_network
+    create_subnet
+    create_router
+    create_security_groups
+
+    local role
+    for role in "${VM_ROLES[@]}"; do
+        create_virtual_machine "$role"
+    done
+
+    print_deployment_summary
+    log_info "Deployment of client ${CLIENT_NAME} completed"
+}
+
+main "$@"
+EOF
+chmod +x deploy.sh
+```
+
+**Explications**
+- `set -Eeuo pipefail` : arrêt à la première erreur (`-e`), erreur si variable non définie (`-u`), erreur si une commande d'un `|` échoue (`pipefail`), et `-E` pour que le `trap` marche aussi dans les fonctions.
+- `SCRIPT_DIR` : le script trouve ses fichiers même s'il est lancé depuis un autre dossier.
+- `# shellcheck source=...` : indique à Shellcheck quel fichier est chargé (ce n'est pas un commentaire décoratif, c'est une directive).
+- `trap ... ERR` : en cas d'échec, indique comment nettoyer.
+
+**Premier déploiement réel** (5 minutes environ) :
+```bash
+source ~/openstack/*openrc*.sh
+./deploy.sh test-monteil
+```
+Utiliser un nom de client différent de ton binôme si vous partagez le même projet OpenStack. Relancer la commande une 2e fois doit afficher « already exists » partout, sans erreur.
+
+**Commit n°11 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
 git add deploy.sh
 git commit -m "feat: add deploy script"
 git push
 ```
 
-**Commit n°12** – Fin étape 11
+## Étape 11 – Vérifications
+
+**Pourquoi :** la note porte aussi sur l'état réel des ressources. On vérifie tout ce que demande le sujet. Attendre 3 à 5 minutes après le déploiement que cloud-init termine.
+
+Récupérer les IP flottantes (dernière colonne du récapitulatif, ou) :
 ```bash
-git add destroy.sh lib/functions.sh
+openstack server list -c Name -c Networks
+```
+
+**Connexion et configuration** (remplacer `<IP_RECETTE>`) :
+```bash
+ssh -i ~/tp-cloud-keys/admin admin@<IP_RECETTE> 'hostname; cloud-init status; sudo -n true && echo "sudo OK"; dpkg -l vim git curl htop python3 nginx postgresql | grep -c ^ii'
+```
+Attendu : `recette`, `status: done`, `sudo OK`, `7`.
+
+**Droits de dev :**
+```bash
+ssh -i ~/tp-cloud-keys/dev dev@<IP_RECETTE> 'sudo -n true && echo "sudo OK"'
+ssh -i ~/tp-cloud-keys/dev dev@<IP_PROD> 'sudo -n true && echo "sudo OK" || echo "no sudo"'
+```
+Attendu : `sudo OK` sur recette, `no sudo` sur preprod et prod.
+
+**Accès à vm-backup par rebond** (sans modifier la config SSH) :
+```bash
+ssh -i ~/tp-cloud-keys/admin \
+    -o ProxyCommand="ssh -i $HOME/tp-cloud-keys/admin -W %h:%p admin@<IP_PROD>" \
+    admin@192.168.30.13 'hostname; dpkg -l rsync | grep -c ^ii'
+ssh -i ~/tp-cloud-keys/dev \
+    -o ProxyCommand="ssh -i $HOME/tp-cloud-keys/dev -W %h:%p dev@<IP_PROD>" \
+    dev@192.168.30.13 true
+```
+Attendu : `backup` et `1`, puis **Permission denied** pour `dev`. `ProxyCommand` passe par prod pour atteindre backup ; l'option `-J` ne permettrait pas de donner la clé du rebond.
+
+**Règles réseau :**
+```bash
+ping -c 2 <IP_PROD>
+nc -zv -w 3 <IP_PREPROD> 5432
+nc -zv -w 3 <IP_PROD> 5432
+```
+Attendu : ping OK, 5432 **ouvert** sur preprod, **fermé** (timeout) sur prod.
+
+**Nommage :**
+```bash
+openstack server list -c Name
+openstack security group list -c Name | grep test-monteil
+openstack port list -c Name | grep test-monteil
+```
+Tous les noms sont en `monteil.langard.test-monteil.<rôle>`.
+
+**Si quelque chose ne va pas**, corriger le code, puis **commit n°14** (un par correction, autant que nécessaire) :
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+git add lib/functions.sh
+git commit -m "fix(cloud-init): describe the fix here in English"
+git push
+```
+
+## Étape 12 – Script destroy.sh
+
+**Pourquoi :** le sujet demande de tout supprimer avec le même paramètre. On supprime dans l'ordre inverse des dépendances : on ne peut pas supprimer un réseau tant que des ports y sont branchés.
+
+```bash
+cat >> lib/functions.sh <<'EOF'
+
+delete_floating_ips() {
+    local role floating_ip
+    for role in "${VM_ROLES[@]}"; do
+        floating_ip="$(find_floating_ip_address "$(build_floating_ip_description "$role")")"
+        if [[ -n "$floating_ip" ]]; then
+            log_info "Deleting floating IP ${floating_ip}"
+            openstack floating ip delete "$floating_ip"
+        fi
+    done
+}
+
+delete_servers() {
+    local role server_name
+    for role in "${VM_ROLES[@]}"; do
+        server_name="$(build_resource_name "$role")"
+        if resource_exists "$server_name" server; then
+            log_info "Deleting server ${server_name}"
+            openstack server delete --wait "$server_name"
+        fi
+    done
+}
+
+delete_ports() {
+    local role
+    for role in "${VM_ROLES[@]}"; do
+        delete_resource_if_exists "$(build_port_name "$role")" port
+    done
+}
+
+delete_router() {
+    local router_name subnet_name
+    router_name="$(build_resource_name router)"
+    subnet_name="$(build_resource_name subnet)"
+    if ! resource_exists "$router_name" router; then
+        return 0
+    fi
+    if resource_exists "$subnet_name" subnet; then
+        openstack router remove subnet "$router_name" "$subnet_name" 2>/dev/null \
+            || log_info "Subnet ${subnet_name} was not attached to ${router_name}"
+    fi
+    openstack router unset --external-gateway "$router_name"
+    delete_resource_if_exists "$router_name" router
+}
+
+delete_network_and_subnet() {
+    delete_resource_if_exists "$(build_resource_name subnet)" subnet
+    delete_resource_if_exists "$(build_resource_name network)" network
+}
+
+delete_security_groups() {
+    local role
+    for role in "${VM_ROLES[@]}"; do
+        delete_resource_if_exists "$(build_security_group_name "$role")" security group
+    done
+}
+EOF
+
+cat > destroy.sh <<'EOF'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=config/variables.sh
+source "${SCRIPT_DIR}/config/variables.sh"
+# shellcheck source=lib/functions.sh
+source "${SCRIPT_DIR}/lib/functions.sh"
+
+trap 'log_error "Deletion failed. Fix the error above and run the script again."' ERR
+
+main() {
+    check_client_name_argument "$@"
+    CLIENT_NAME="$1"
+    check_openstack_credentials
+
+    delete_floating_ips
+    delete_servers
+    delete_ports
+    delete_router
+    delete_network_and_subnet
+    delete_security_groups
+
+    log_info "All resources of client ${CLIENT_NAME} have been deleted"
+}
+
+main "$@"
+EOF
+chmod +x destroy.sh
+```
+
+**Explications**
+- Ordre : IP flottantes, VMs, ports (créés à part, ils ne disparaissent pas avec la VM), routeur (détaché du sous-réseau et de `iwan`), sous-réseau, réseau, groupes de sécurité.
+- Chaque suppression teste d'abord l'existence : on peut relancer le script après un échec partiel.
+
+**Test :**
+```bash
+./destroy.sh test-monteil
+openstack server list
+openstack floating ip list --long -c "Floating IP Address" -c Description
+openstack port list -c Name | grep test-monteil
+openstack security group list -c Name | grep test-monteil
+openstack network list -c Name | grep test-monteil
+openstack router list -c Name | grep test-monteil
+```
+Les `grep` ne doivent rien afficher.
+
+**Commit n°12 :**
+```bash
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+git add lib/functions.sh destroy.sh
 git commit -m "feat: add destroy script"
 git push
 ```
 
-**Commit n°13** – Fin étape 13
+## Étape 13 – Pipeline GitLab CI
+
+**Pourquoi :** le sujet demande que Shellcheck vérifie les scripts à chaque push, sur les runners partagés de gitlab.com.
+
+```bash
+cat > .gitlab-ci.yml <<'EOF'
+stages:
+  - lint
+
+shellcheck:
+  stage: lint
+  image: koalaman/shellcheck-alpine:stable
+  script:
+    - shellcheck --version
+    - shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+EOF
+```
+
+**Commit n°13 :**
 ```bash
 git add .gitlab-ci.yml
 git commit -m "ci: add shellcheck pipeline"
 git push
 ```
+Puis sur GitLab : **Build > Pipelines**, le job `shellcheck` doit être vert. S'il est rouge, cliquer dessus pour lire l'erreur, corriger et faire un commit `fix: ...`.
 
-**Commit n°14** – Étape 12, à chaque bug
+## Étape 14 – README et rendu (avant le 20/12/2026)
+
+### 14.1 README
+
+**Pourquoi :** le README est noté (objectif, prérequis, utilisation). Il est en anglais comme le code.
+
+````bash
+cat > README.md <<'EOF'
+# monteil-langard_tp-devops
+
+Automated deployment of a client infrastructure on the IUT OpenStack cloud, written in Bash with the OpenStack CLI and cloud-init.
+
+## Goal
+
+From a single client name, `deploy.sh` creates the whole infrastructure of the client, and `destroy.sh` deletes it:
+
+| VM | Fixed IP | Flavor | Floating IP | Role packages |
+|---|---|---|---|---|
+| vm-recette | 192.168.30.10 | m1.nano | yes | nginx, postgresql |
+| vm-preprod | 192.168.30.11 | m1.micro | yes | nginx, postgresql |
+| vm-prod | 192.168.30.12 | m1.micro | yes | nginx, postgresql |
+| vm-backup | 192.168.30.13 | m1.nano | no | rsync |
+
+Every resource is named `<student1>.<student2>.<client>.<role>`, for example `monteil.langard.acme.vm-prod`.
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `deploy.sh` | Deploys the infrastructure of a client |
+| `destroy.sh` | Deletes every resource of a client |
+| `config/variables.sh` | All settings: names, image, flavors, IPs, ports, packages, SSH public keys |
+| `lib/functions.sh` | Reusable functions used by both scripts |
+| `.gitlab-ci.yml` | Shellcheck pipeline run on every push |
+
+## Prerequisites
+
+- Linux or WSL with Bash 4 or later.
+- OpenStack CLI: `sudo apt install python3-openstackclient`.
+- An OpenStack application credential (role `member`) and its `openrc` file.
+- One SSH key pair per user (`ansible`, `admin`, `dev`); the public keys are set in `config/variables.sh`.
+
+## Usage
+
 ```bash
-git add <fichiers corrigés>
-git commit -m "fix(<partie>): <ce qui est corrigé>"
-git push
+source ~/openstack/<application-credential>-openrc.sh
+./deploy.sh <client_name>
+./destroy.sh <client_name>
 ```
 
-**Commit n°15** – Étape 14
+The client name must contain only lowercase letters, digits and hyphens. Both scripts can be run again safely: existing resources are skipped.
+
+## Network rules
+
+| VM | Allowed inbound traffic |
+|---|---|
+| vm-recette, vm-preprod | SSH, HTTP, HTTPS, PostgreSQL, ICMP from anywhere |
+| vm-prod | SSH, HTTP, HTTPS, ICMP from anywhere |
+| vm-backup | SSH, ICMP from the three other VMs only |
+
+## Users
+
+`ansible` and `admin` can log in to every VM with passwordless sudo. `dev` has sudo on vm-recette, a standard account on vm-preprod and vm-prod, and no account on vm-backup.
+
+## SSH access
+
+```bash
+ssh -i ~/tp-cloud-keys/admin admin@<floating_ip>
+```
+
+vm-backup has no floating IP and is reached through another VM used as a jump host:
+
+```bash
+ssh -i ~/tp-cloud-keys/admin \
+    -o ProxyCommand="ssh -i $HOME/tp-cloud-keys/admin -W %h:%p admin@<prod_floating_ip>" \
+    admin@192.168.30.13
+```
+
+## Work split
+
+Each of us built and tested the whole infrastructure on our own branch (`monteil` and `langard`), then the branches were reviewed and merged through merge requests.
+
+EOF
+````
+
+**Commit n°15 :**
 ```bash
 git add README.md
 git commit -m "docs: write README with goal, prerequisites and usage"
 git push
 ```
 
-**Commit n°16** – Étape 14
+### 14.2 Paragraphe IA générative
+
+**Pourquoi :** le sujet l'exige si une IA a été utilisée. **Adaptez ce texte à ce que vous avez vraiment fait** avant de committer.
+
+```bash
+cat >> README.md <<'EOF'
+## Use of generative AI
+
+We used Claude (Anthropic) to explain the subject, write a step-by-step procedure and suggest code examples. Every command was tested by hand on the IUT OpenStack before being added to the scripts, every function was read and understood by both of us, and Shellcheck validates the code on every push.
+EOF
+```
+
+**Commit n°16 :**
 ```bash
 git add README.md
 git commit -m "docs: add generative AI usage section"
 git push
 ```
 
-Le commit n°13 (CI) peut être fait plus tôt, juste après le n°1, pour profiter de Shellcheck à chaque push.
-Il n'y a pas d'obligation de suivre ces numéros à la lettre : l'important est un commit par étape fonctionnelle, avec un message clair.
+### 14.3 Rendu
+
+1. Vérifier dans GitLab **Manage > Members** : nous deux et le formateur en **Developer**, personne d'autre.
+2. Créer la merge request : **Code > Merge requests > New merge request**, source `monteil`, cible `main`. L'autre relit puis clique **Merge**.
+3. Ton binôme fait pareil avec `langard`. Comme vous avez écrit les mêmes fichiers, GitLab signalera des conflits : décidez ensemble quelle version garder pour chaque fichier (bouton **Resolve conflicts**).
+4. Vérifier que le pipeline est vert sur `main` et que `./deploy.sh <client>` puis `./destroy.sh <client>` marchent depuis `main`.
+5. Dernier push **au plus tard le 20 décembre 2026**.
+6. Préparer l'oral : chacun doit savoir expliquer chaque fonction.
+
+## Récapitulatif des commits
+
+| N° | Étape | Fichiers | Message |
+|---|---|---|---|
+| 1 | 2 | `.gitignore`, `.gitattributes`, `deploy.sh`, `destroy.sh`, `config/`, `lib/` | `chore: add project structure and git settings` |
+| 2 | 4 | `config/variables.sh` | `feat(config): add deployment variables` |
+| 3 | 5.1 | `lib/functions.sh` | `feat(lib): add logging and input validation functions` |
+| 4 | 5.2 | `lib/functions.sh` | `feat(lib): add resource naming and existence helpers` |
+| 5 | 6 | `config/variables.sh`, `lib/functions.sh` | `feat(network): create network, subnet and router` |
+| 6 | 7 | `config/variables.sh`, `lib/functions.sh` | `feat(security): add least-privilege security groups` |
+| 7 | 8.1 | `config/variables.sh` | `feat(config): add cloud-init packages and user access settings` |
+| 8 | 8.2 | `lib/functions.sh` | `feat(cloud-init): generate user-data for each VM` |
+| 9 | 9.1 | `lib/functions.sh` | `feat(compute): create ports with fixed IPs and servers` |
+| 10 | 9.2 | `lib/functions.sh` | `feat(compute): attach floating IPs and print a deployment summary` |
+| 11 | 10 | `deploy.sh` | `feat: add deploy script` |
+| 12 | 12 | `lib/functions.sh`, `destroy.sh` | `feat: add destroy script` |
+| 13 | 13 | `.gitlab-ci.yml` | `ci: add shellcheck pipeline` |
+| 14 | 11 | fichiers corrigés | `fix(<partie>): <correction>` (autant que nécessaire) |
+| 15 | 14.1 | `README.md` | `docs: write README with goal, prerequisites and usage` |
+| 16 | 14.2 | `README.md` | `docs: add generative AI usage section` |
