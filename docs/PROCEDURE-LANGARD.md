@@ -23,13 +23,12 @@ Chacun de nous deux la suit du début à la fin sur sa propre branche (`monteil`
 | GitHub `sae5.02-piloter-un-projet-informatique` | Nos notes : sujet, cette procédure, suivi. Aucun code. |
 
 > **Tancrède, à lire avant de commencer.**
-> Baptiste a déjà poussé le code complet sur `main`, découpé en plusieurs fichiers dans `lib/`. Ta branche `langard` part de `main`, donc **ces fichiers existent déjà chez toi**.
-> Utilise cette procédure ainsi :
-> 1. Étapes 0 à 3 : à faire **en entier** (outils, ton accès OpenStack, ton jeton GitLab, tes clés SSH).
-> 2. Étapes 4 à 13 : **ne recolle pas** les blocs `cat > ... <<'EOF'` (tu écraserais le code). Lis le code et les explications, retrouve-le dans le fichier indiqué ci-dessous, et lance **les tests** avec ton propre openrc et le client `test-langard`.
-> 3. Tes commits : chaque amélioration ou correction que tu fais (étapes 11 et 14, README, paragraphe IA, corrections après tes tests), sur ta branche `langard`, puis merge request vers `main`.
+> Baptiste a déjà poussé le code complet sur `main`, dans un seul fichier `lib/functions.sh`. **Ta mission : découper ce fichier en fichiers thématiques** (section « Ta mission » ci-dessous), avec tes propres commits sur ta branche `langard`, puis une merge request vers `main`.
+> Pour le reste de cette procédure :
+> 1. Étapes 0 à 3 : à faire **en entier avant le découpage** (outils, ton accès OpenStack, ton jeton GitLab, tes clés SSH).
+> 2. Étapes 4 à 13 : **ne recolle pas** les blocs `cat > ... <<'EOF'` (tu écraserais le code). Lis le code et les explications, retrouve-le dans le fichier indiqué ci-dessous, et lance les tests avec ton openrc et le client `test-langard`.
 >
-> Où se trouve le code de chaque étape depuis le découpage :
+> Où se trouve le code de chaque étape après ton découpage :
 >
 > | Étape | Fichier |
 > |---|---|
@@ -39,8 +38,140 @@ Chacun de nous deux la suit du début à la fin sur sa propre branche (`monteil`
 > | 8.2 (cloud-init) | `lib/cloud_init.sh` |
 > | 9 (ports, VMs, IP flottantes, récapitulatif) | `lib/servers.sh` |
 > | 12 (suppressions) | `lib/cleanup.sh` |
->
-> Les tests en `bash -c` chargent déjà tous les fichiers de `lib/`.
+
+## Ta mission : découper `lib/functions.sh`
+
+Le résultat attendu est visible dans [`apercu-decoupage/`](../apercu-decoupage) : mêmes fonctions, rangées en 5 fichiers, et `destroy.sh` ne charge que ce dont il a besoin. Aucune fonction n'est modifiée.
+
+### M1 – Cloner et créer ta branche
+
+Prérequis : Baptiste t'a ajouté comme membre du dépôt GitLab, et tu as fait les étapes 0 à 3 (dont ton jeton GitLab, étape 2.1).
+```bash
+git config --global user.name "Tancrède Langard"
+git config --global user.email "ton-adresse@exemple.fr"
+git config --global core.autocrlf input
+git config --global credential.helper store
+cd ~
+git clone https://gitlab.com/BaptisteMonteil/monteil-langard_tp-devops.git
+cd monteil-langard_tp-devops
+git switch -c langard
+git push -u origin langard
+git clone https://github.com/BaptisteMonteil/sae5.02-piloter-un-projet-informatique.git ~/notes-tp
+```
+Identifiant : ton nom d'utilisateur GitLab ; mot de passe : ton jeton `glpat-...`.
+
+**Validation :** `git branch` affiche `* langard`, et `ls lib` affiche `cloud_init.sh` et `functions.sh`.
+
+### M2 – Vérifier que tout marche avant de toucher au code
+```bash
+source ~/openstack/<ton-fichier-openrc>.sh
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+./deploy.sh test-langard
+./destroy.sh test-langard
+```
+**Validation :** Shellcheck muet, déploiement et suppression sans erreur. Comme ça, si un problème apparaît après le découpage, on sait qu'il vient du découpage.
+
+### M3 – Commit 1 : regrouper les variables par thème
+
+On garde les clés SSH déjà présentes dans le dépôt.
+```bash
+grep '_SSH_PUBLIC_KEY=' config/variables.sh > /tmp/repo-ssh-keys
+grep -v '_SSH_PUBLIC_KEY=' ~/notes-tp/apercu-decoupage/config/variables.sh > config/variables.sh
+cat /tmp/repo-ssh-keys >> config/variables.sh
+git diff --stat
+tail -4 config/variables.sh
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+```
+**Validation :** `tail` affiche une ligne vide puis les 3 clés ; Shellcheck muet.
+```bash
+git add config/variables.sh
+git commit -m "refactor(config): group variables by topic"
+git push
+```
+
+### M4 – Commit 2 : fonctions communes
+
+```bash
+cp ~/notes-tp/apercu-decoupage/lib/common.sh lib/
+grep -c "^[a-z_]*() {" lib/common.sh
+```
+**Validation :** `12`. Pas encore de test : `deploy.sh` charge toujours `functions.sh`, qui contient les mêmes fonctions.
+```bash
+git add lib/common.sh
+git commit -m "refactor(lib): move logging, checks and naming helpers to common.sh"
+git push
+```
+
+### M5 – Commit 3 : réseau et sécurité
+```bash
+cp ~/notes-tp/apercu-decoupage/lib/network.sh lib/
+grep -c "^[a-z_]*() {" lib/network.sh
+git add lib/network.sh
+git commit -m "refactor(lib): move network and security group functions to network.sh"
+git push
+```
+**Validation :** `8`.
+
+### M6 – Commit 4 : serveurs
+```bash
+cp ~/notes-tp/apercu-decoupage/lib/servers.sh lib/
+grep -c "^[a-z_]*() {" lib/servers.sh
+git add lib/servers.sh
+git commit -m "refactor(lib): move port, server and floating IP functions to servers.sh"
+git push
+```
+**Validation :** `5`.
+
+### M7 – Commit 5 : suppressions
+```bash
+cp ~/notes-tp/apercu-decoupage/lib/cleanup.sh lib/
+grep -c "^[a-z_]*() {" lib/cleanup.sh
+git add lib/cleanup.sh
+git commit -m "refactor(lib): move deletion functions to cleanup.sh"
+git push
+```
+**Validation :** `6`.
+
+### M8 – Commit 6 : brancher les scripts sur les nouveaux fichiers et supprimer `functions.sh`
+```bash
+cp ~/notes-tp/apercu-decoupage/deploy.sh ~/notes-tp/apercu-decoupage/destroy.sh .
+cp ~/notes-tp/apercu-decoupage/lib/cloud_init.sh lib/
+git rm -q lib/functions.sh
+ls lib
+grep -c "^[a-z_]*() {" lib/*.sh
+grep "source" deploy.sh destroy.sh
+shellcheck -x deploy.sh destroy.sh config/*.sh lib/*.sh
+./deploy.sh test-langard
+./deploy.sh test-langard
+./destroy.sh test-langard
+```
+**Validation :**
+- `ls lib` : `cleanup.sh cloud_init.sh common.sh network.sh servers.sh` ;
+- fonctions : cleanup 6, cloud_init 4, common 12, network 8, servers 5 (35 au total) ;
+- `deploy.sh` charge common, network, cloud_init, servers ; `destroy.sh` charge common et cleanup ;
+- Shellcheck muet ; 1er déploiement OK, 2e uniquement des « already exists », suppression sans erreur.
+```bash
+git add deploy.sh destroy.sh lib
+git commit -m "refactor: load thematic library files and remove functions.sh"
+git push
+```
+
+### M9 – Merge request vers `main`
+
+1. Sur GitLab : **Code > Merge requests > New merge request**, source `langard`, cible `main`, **Compare branches and continue**.
+2. Titre : `Split functions.sh into thematic library files`. Description :
+   `Move the 35 functions of lib/functions.sh into common.sh, network.sh, cloud_init.sh, servers.sh and cleanup.sh without changing them. destroy.sh now loads only common.sh and cleanup.sh. Tested with deploy and destroy on client test-langard.`
+3. Assigner Baptiste en **Reviewer**, puis **Create merge request**.
+4. Vérifier que le pipeline Shellcheck de la merge request est **vert**.
+5. Baptiste relit et clique **Merge**.
+
+Ensuite, pour rester à jour :
+```bash
+git switch main
+git pull
+git switch langard
+git merge --no-edit main
+```
 
 ## Sommaire
 
