@@ -58,7 +58,18 @@ git switch -c langard
 git push -u origin langard
 git clone https://github.com/BaptisteMonteil/sae5.02-piloter-un-projet-informatique.git ~/notes-tp
 ```
-Identifiant : ton nom d'utilisateur GitLab ; mot de passe : ton jeton `glpat-...`.
+Identifiant : ton nom d'utilisateur GitLab (`tancredelangard`, pas le nom affiché) ; mot de passe : ton jeton `glpat-...` créé depuis ce même compte.
+
+Si le dépôt est déjà cloné et la branche `langard` déjà créée (cas du 16/12), ne relance ni les `git clone` ni `git switch -c` :
+```bash
+git config --global core.autocrlf input
+cd ~/monteil-langard_tp-devops
+git switch langard
+git pull
+git -C ~/notes-tp pull
+git rev-list --left-right --count main...langard
+```
+Le compteur doit afficher `0 0` : `langard` part bien du `main` à jour.
 
 **Validation :** `git branch` affiche `* langard`, et `ls lib` affiche `cloud_init.sh` et `functions.sh`.
 
